@@ -4,20 +4,32 @@
 
 :root {
   --color-canvas: #f6f7f9;
+  --color-canvas-rgb: 246 247 249;
   --color-surface: #ffffff;
+  --color-surface-rgb: 255 255 255;
   --color-surface-elevated: #f0f2f5;
+  --color-surface-elevated-rgb: 240 242 245;
   --color-border: #e5e7eb;
+  --color-border-rgb: 229 231 235;
   --color-foreground: #111827;
+  --color-foreground-rgb: 17 24 39;
   --color-muted: #6b7280;
+  --color-muted-rgb: 107 114 128;
 }
 
 .dark {
   --color-canvas: #0f1115;
+  --color-canvas-rgb: 15 17 21;
   --color-surface: #181b22;
+  --color-surface-rgb: 24 27 34;
   --color-surface-elevated: #20242e;
+  --color-surface-elevated-rgb: 32 36 46;
   --color-border: #2a2f3a;
+  --color-border-rgb: 42 47 58;
   --color-foreground: #f3f4f6;
+  --color-foreground-rgb: 243 244 246;
   --color-muted: #9ca3af;
+  --color-muted-rgb: 156 163 175;
 }
 
 @keyframes fadeIn {
@@ -40,12 +52,42 @@
   }
 }
 
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-fade-in {
   animation: fadeIn 150ms ease-out;
 }
 
 .animate-sheet-up {
   animation: sheetUp 200ms ease-out;
+}
+
+.animate-menu-in {
+  animation: menuIn 160ms ease-out;
+}
+
+.animate-modal-in {
+  animation: modalIn 190ms ease-out;
 }
 
 @layer base {

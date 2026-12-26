@@ -29,10 +29,20 @@ const ASPECT_CLASS_MAP: Record<CardDensity, Record<CardAspectRatio, string>> = {
   },
 };
 
+const POOL_DOCK_ASPECT_MAP: Record<CardAspectRatio, string> = {
+  "2:3": "w-[58px] aspect-[2/3]",
+  "3:4": "w-[64px] aspect-[3/4]",
+  "1:1": "w-[72px] aspect-square",
+  "16:9": "w-[116px] aspect-video",
+};
+
+export type WorkCardVariant = "board" | "pool-dock";
+
 interface WorkCardBodyProps {
   item: RankItem;
   aspectRatio: CardAspectRatio;
   density?: CardDensity;
+  variant?: WorkCardVariant;
   showTitle: boolean;
   isDragging?: boolean;
   isOverlay?: boolean;
@@ -46,6 +56,7 @@ export function WorkCardBody({
   item,
   aspectRatio,
   density = "compact",
+  variant = "board",
   showTitle,
   isDragging = false,
   isOverlay = false,
@@ -54,12 +65,14 @@ export function WorkCardBody({
   onReturnToPool,
   onRemove,
 }: WorkCardBodyProps) {
+  const isDock = variant === "pool-dock";
   return (
     <div
       title={item.title}
       className={cn(
-        "group relative select-none overflow-hidden rounded-lg border border-black/15 bg-surface-elevated transition-[box-shadow,transform,border-color] duration-150 dark:border-white/10",
-        ASPECT_CLASS_MAP[density][aspectRatio],
+        "group relative select-none overflow-hidden border border-black/15 bg-surface-elevated transition-[box-shadow,transform,border-color] duration-150 dark:border-white/10",
+        isDock ? "rounded-md" : "rounded-lg",
+        isDock ? POOL_DOCK_ASPECT_MAP[aspectRatio] : ASPECT_CLASS_MAP[density][aspectRatio],
         isDragging && "opacity-30 ring-2 ring-amber-400/75",
         isOverlay &&
           "scale-[1.03] cursor-grabbing border-white/30 shadow-xl shadow-black/45 ring-2 ring-amber-400/70",
@@ -81,15 +94,28 @@ export function WorkCardBody({
       {item.note ? (
         <div
           title={item.note}
-          className="pointer-events-none absolute left-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-amber-300 shadow-sm backdrop-blur-sm"
+          className={cn(
+            "pointer-events-none absolute left-1 top-1 z-10 flex items-center justify-center rounded-full bg-black/70 text-amber-300 shadow-sm backdrop-blur-sm",
+            isDock ? "h-4 w-4" : "h-5 w-5",
+          )}
         >
-          <MessageSquareText className="h-3 w-3" />
+          <MessageSquareText className={isDock ? "h-2.5 w-2.5" : "h-3 w-3"} />
         </div>
       ) : null}
 
       {showTitle ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/72 to-transparent px-1 pb-1 pt-5 sm:px-1.5">
-          <p className="truncate text-[10px] font-semibold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)] sm:text-[11px]">
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/72 to-transparent",
+            isDock ? "px-1 pb-0.5 pt-3.5" : "px-1 pb-1 pt-5 sm:px-1.5",
+          )}
+        >
+          <p
+            className={cn(
+              "truncate font-semibold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]",
+              isDock ? "text-[10px]" : "text-[10px] sm:text-[11px]",
+            )}
+          >
             {item.title}
           </p>
         </div>
@@ -159,6 +185,7 @@ interface SortableWorkCardProps {
   containerId: string;
   aspectRatio: CardAspectRatio;
   density?: CardDensity;
+  variant?: WorkCardVariant;
   showTitle: boolean;
   isInTier: boolean;
   horizontalScroll?: boolean;
@@ -172,6 +199,7 @@ export function SortableWorkCard({
   containerId,
   aspectRatio,
   density = "compact",
+  variant = "board",
   showTitle,
   isInTier,
   horizontalScroll = false,
@@ -191,6 +219,7 @@ export function SortableWorkCard({
     data: {
       type: "item",
       containerId,
+      variant,
     },
   });
 
@@ -207,6 +236,7 @@ export function SortableWorkCard({
       {...attributes}
       {...listeners}
       data-item-id={item.id}
+      data-card-variant={variant}
       onPointerDownCapture={(e) => { touched.current = e.pointerType === "touch"; }}
       onClickCapture={(e) => {
         // 移动端/触摸点击直接打开编辑与快捷移动面板，不依赖 hover
@@ -228,6 +258,7 @@ export function SortableWorkCard({
         item={item}
         aspectRatio={aspectRatio}
         density={density}
+        variant={variant}
         showTitle={showTitle}
         isDragging={isDragging}
         isInTier={isInTier}

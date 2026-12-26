@@ -6,12 +6,12 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: "var(--color-canvas)",
-        surface: "var(--color-surface)",
-        "surface-elevated": "var(--color-surface-elevated)",
-        border: "var(--color-border)",
-        foreground: "var(--color-foreground)",
-        muted: "var(--color-muted)",
+        canvas: "rgb(var(--color-canvas-rgb) / <alpha-value>)",
+        surface: "rgb(var(--color-surface-rgb) / <alpha-value>)",
+        "surface-elevated": "rgb(var(--color-surface-elevated-rgb) / <alpha-value>)",
+        border: "rgb(var(--color-border-rgb) / <alpha-value>)",
+        foreground: "rgb(var(--color-foreground-rgb) / <alpha-value>)",
+        muted: "rgb(var(--color-muted-rgb) / <alpha-value>)",
       },
       fontFamily: {
         sans: [
