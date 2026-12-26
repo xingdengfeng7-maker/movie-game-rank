@@ -266,7 +266,7 @@ export function createInitialDemoBoards(year: number = 2026): RankBoard[] {
   movieBoard.unrankedIds = [movieItems[3].id, movieItems[4].id, movieItems[5].id];
 
   const gameBoard = createBoard("game", year);
-  const gameItems = DEMO_GAMES.map((spec) => makeItem({ ...spec, year }, "landscape"));
+  const gameItems = DEMO_GAMES.map((spec) => makeItem({ ...spec, year }, "portrait"));
   for (const item of gameItems) {
     gameBoard.items[item.id] = item;
   }
@@ -301,7 +301,7 @@ export function createTextPosterCover(
     "waves",
   ];
   const hash = Array.from(title).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const orientation = mode === "game" ? "landscape" : mode === "custom" ? "square" : "portrait";
+  const orientation = mode === "custom" ? "square" : "portrait";
 
   return generateStylizedCover(
     {
@@ -320,7 +320,7 @@ export function createTextPosterCover(
 /** 为指定模式创建一批示例卡片，供“载入示例卡片”按钮使用 */
 export function createDemoCardsForMode(mode: BoardMode, year: number = 2026): RankItem[] {
   if (mode === "game") {
-    return DEMO_GAMES.map((spec) => makeItem({ ...spec, year }, "landscape"));
+    return DEMO_GAMES.map((spec) => makeItem({ ...spec, year }, "portrait"));
   }
   if (mode === "custom") {
     return DEMO_CUSTOM.map((spec) => makeItem({ ...spec, year }, "square"));

@@ -44,7 +44,14 @@ function CoverChoice({ result, wide, busy, onChoose }: {
       </div>
       <div className="w-full shrink-0 p-2.5">
         <p className="truncate text-xs font-semibold leading-snug text-foreground sm:text-sm" title={title}>{title}</p>
-        <p className="mt-0.5 truncate text-[11px] leading-snug text-muted">{[year, subtitle].filter(Boolean).join(" · ") || (result.source === "steam" ? "Steam" : "TMDB")}</p>
+        <p className="mt-0.5 truncate text-[11px] leading-snug text-muted">
+          {[year, subtitle].filter(Boolean).join(" · ") ||
+            (result.source === "steam"
+              ? "Steam"
+              : result.source === "bangumi"
+                ? "Bangumi"
+                : "TMDB")}
+        </p>
       </div>
     </button>
   );
@@ -60,7 +67,7 @@ export function SearchModal({ mode, aspectRatio, onClose, onAdd, onUpload }: Sea
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
-  const wide = aspectRatio === "16:9" || (aspectRatio === "1:1" && kind === "game");
+  const wide = aspectRatio === "16:9";
 
   useEffect(() => {
     const el = dialog.current!;
@@ -104,7 +111,12 @@ export function SearchModal({ mode, aspectRatio, onClose, onAdd, onUpload }: Sea
       const { title, year, source, externalId, subtitle } = result;
       onAdd({
         id: createId("item"), title, year, source, externalId, subtitle, coverUrl,
-        platform: source === "steam" ? "Steam" : undefined,
+        platform:
+          source === "steam"
+            ? "Steam"
+            : source === "bangumi"
+              ? "主机 / PC"
+              : undefined,
         createdAt: new Date().toISOString(),
       });
       onClose();
@@ -128,7 +140,7 @@ export function SearchModal({ mode, aspectRatio, onClose, onAdd, onUpload }: Sea
             </div>
             <div>
               <h2 className="text-sm font-bold text-foreground">在线搜索</h2>
-              <p className="text-[11px] text-muted">Steam 免 Key 搜游戏 · TMDB 搜电影</p>
+              <p className="text-[11px] text-muted">Steam + Bangumi 免 Key 中文搜游戏 · TMDB 搜电影</p>
             </div>
           </div>
           <button type="button" aria-label="关闭搜索" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-elevated hover:text-foreground"><X size={16} /></button>
@@ -147,7 +159,7 @@ export function SearchModal({ mode, aspectRatio, onClose, onAdd, onUpload }: Sea
                 }}
                 className={cn("flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
                   kind === key ? "bg-foreground text-canvas shadow-sm" : "text-muted hover:text-foreground")}>
-                {key === "movie" ? <><Film size={14} />电影 · TMDB</> : <><Gamepad2 size={14} />游戏 · Steam</>}
+                {key === "movie" ? <><Film size={14} />电影 · TMDB</> : <><Gamepad2 size={14} />游戏 · Steam / 中文</>}
               </button>
             ))}
           </div>

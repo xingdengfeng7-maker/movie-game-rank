@@ -1,5 +1,5 @@
 export interface SearchResult {
-  source: "steam" | "tmdb";
+  source: "steam" | "tmdb" | "bangumi";
   externalId: string;
   title: string;
   subtitle?: string;

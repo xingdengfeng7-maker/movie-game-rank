@@ -8,7 +8,7 @@
 
 打造一个**美观、顺滑、可多年复用且支持开源分享**的“从夯到拉” Tier List 排行工作台：
 
-- **双模式 + 自定义**：内置**电影模式**（默认 `2:3` 竖版海报）、**游戏模式**（默认 `16:9` 横版头图，可切 `3:4` 竖版）与**自定义模式**（默认 `1:1` 方图）。
+- **双模式 + 自定义**：内置**电影模式**（默认 `2:3` 竖版海报）、**游戏模式**（默认 `2:3` 竖版封面，紧凑不切字，可切 `16:9` 横图 / `3:4` 竖图）与**自定义模式**（默认 `1:1` 方图）。
 - **年度总结多榜单架构**：支持新建、切换、归档多个榜单（按年份 + 模式管理），每年都能复用同一套工具沉淀个人档案。
 - **模板包分享**：区分 `full-board`（含排名的完整备份）与 `template-pack`（仅含待排作品池与档位配置的模板包），方便开源分享给他人直接拖动排名。
 - **高清净版导图**：使用 `html-to-image` 导出 2x 高清 PNG，导出时自动隐藏编辑控件、空行占位提示与待排池。
@@ -48,7 +48,7 @@ src/
 │   ├── page.tsx            # 主工作台入口（渲染 RankStudio）
 │   └── api/
 │       ├── image-proxy/route.ts   # 同源 HTTPS 白名单图片代理
-│       ├── search/game/route.ts   # Steam 商店免 Key 中文搜游戏
+│       ├── search/game/route.ts   # Bangumi + Steam 免 Key 中文双引擎搜游戏
 │       └── search/movie/route.ts  # TMDB 中文搜电影（无 Key 优雅降级）
 ├── components/
 │   ├── RankStudio.tsx      # 核心客户端工作台（@dnd-kit 多容器拖拽、剪贴板粘贴、IndexedDB 同步、Toast）
@@ -93,6 +93,7 @@ tests/
    - `cdn.akamai.steamstatic.com`
    - `store.akamai.steamstatic.com`
    - `media.rawg.io`
+   - `lain.bgm.tv`
    同时拦截内网/回环 IP（`127.0.0.0/8`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`::1` 等）、限制重定向与响应体大小及 `Content-Type: image/*`。
 4. **导出净版保障**：`html-to-image` 导出区域只包含标题区与已排档位主体，自动排除编辑图标、增删档位按钮、空行占位文案与底部待排池；所有外链封面必须经同源代理或 DataURL 载入，防止 Canvas CORS 污染导致导出空白。
 5. **密钥零泄露**：禁止在源码、`README.md` 或客户端组件中硬编码真实 API Key；`.env.local` 必须保持在 `.gitignore` 中，仓库只维护 `.env.example`。未配置 `TMDB_API_KEY` 时必须优雅降级并给出中文提示。

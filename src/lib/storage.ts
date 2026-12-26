@@ -22,7 +22,7 @@ const itemSchema = z.object({
   year: z.number().finite().optional(),
   platform: z.string().optional(),
   note: z.string().optional(),
-  source: z.enum(["local", "paste", "tmdb", "steam", "rawg", "demo"]).optional(),
+  source: z.enum(["local", "paste", "tmdb", "steam", "bangumi", "rawg", "demo"]).optional(),
   externalId: z.string().optional(),
   createdAt: z.string(),
 });

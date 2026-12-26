@@ -2,7 +2,7 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 四阶段开发与 Playwright 端到端测试已全部完成，开箱即用，支持一键免费部署到 Vercel。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 四阶段开发与 Playwright 端到端测试已全部完成，支持一键免费部署到 Vercel。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank&env=TMDB_API_KEY&envDescription=Optional%20TMDB%20API%20Key%20for%20online%20movie%20search&envLink=https%3A%2F%2Fwww.themoviedb.org%2Fsettings%2Fapi)
 
@@ -16,14 +16,14 @@
 
 ## 核心特性
 
-- **电影 / 游戏 / 自定义三模式预设**：一键切换 `2:3` 竖版电影海报、`16:9` 横版游戏头图、`3:4` 竖版封面与 `1:1` 方图，所有封面统一 `object-cover` 对齐。
+- **电影 / 游戏 / 自定义三模式预设**：电影与游戏默认均采用紧凑不切字的 `2:3` 竖版封面，也可一键切换 `16:9` 横图、`3:4` 竖图与 `1:1` 方图，统一 `object-cover` 对齐。
 - **经典五档 + 5 种艺术字自由切换**：预设 `夯 / 顶级 / 人上人 / NPC / 拉完了` 经典配色与纯白居中标签，提供 `电竞斜切体（默认） / 影院海报黑 / 综艺描边体 / 烫金印章体 / 浮雕光晕体` 实时切换，支持改名、调色、增删档位与调整顺序。
 - **流畅拖拽体验**：基于 `@dnd-kit` 实现待排池 → 档位、跨档位移动与同档位左右排序，告别难用的原生 HTML5 拖拽。
 - **年度总结多榜单**：按年份与模式管理多份榜单，使用 `IndexedDB` 本地持久化，存下多年个人影游档案。
 - **模板包开源分享**：支持导出完整备份（`full-board`）或仅含待排作品集的模板包（`template-pack`），他人一键导入即可排自己的榜单。
 - **封面录入**：
   - 本地批量拖图 + `Ctrl+V` 粘贴截图 + 轻量裁图；
-  - Steam 免 Key 中文搜游戏；
+  - Bangumi + Steam 免 Key 双引擎中文搜游戏（支持「星际拓荒」等中文别名自动桥接 Steam 竖版超清封面，并覆盖 Switch / PS5 主机独占作品）；
   - TMDB 可选 API Key 中文搜电影（服务端统一配置，访客免填 Key）；
   - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。编辑作品时可以按当前卡片比例裁剪，点击“保存修改”生效。
 - **撤销和重做**（Ctrl+Z / Ctrl+Y）按榜单分别保留最近 30 步操作。拖拽松手后记为一步，刷新页面后清空历史。新建、删除榜单等管理操作不计入历史。
@@ -57,9 +57,9 @@ Playwright 会在本机 3210 端口启动生产构建。默认测试使用固定
 
 | GET 请求 | 行为 |
 | --- | --- |
-| `/api/search/game?q=黑神话` | Steam 简体中文商店搜索。每项提供横图和竖图候选，优先使用 2x 资源。 |
+| `/api/search/game?q=星际拓荒` | Bangumi + Steam 双引擎免 Key 搜索。自动桥接中文名至 Steam App 并优先提供 `2:3` 竖版高清封面，同时支持主机独占游戏。 |
 | `/api/search/movie?q=电影名` | TMDB 中文搜索。无密钥时返回 HTTP 503、`TMDB_NOT_CONFIGURED` 和中文提示，仍可上传或粘贴。 |
-| `/api/image-proxy?url=编码后的图片地址` | 仅接受契约中的六个 HTTPS 主机，连接时检查公网 IP，不跟随重定向。只接收 JPEG、PNG、WebP、AVIF 和 GIF，最大 4 MiB。 |
+| `/api/image-proxy?url=编码后的图片地址` | 仅接受契约中的七个 HTTPS 主机（含 `lain.bgm.tv`），连接时检查公网 IP，不跟随重定向。只接收 JPEG、PNG、WebP、AVIF 和 GIF，最大 4 MiB。 |
 
 搜索词长度为 1～100 个字符。成功响应的 `results` 列表包含 `source`、`externalId`、`title`、`landscape` 和 `portrait`，有资料时附带年份及副标题。
 

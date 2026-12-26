@@ -62,10 +62,10 @@ export const MODE_PRESETS: Record<BoardMode, ModePreset> = {
     mode: "game",
     label: "游戏模式",
     shortLabel: "游戏",
-    defaultAspectRatio: "16:9",
+    defaultAspectRatio: "2:3",
     defaultTitle: (year) => `${year} 年度游戏 · 从夯到拉`,
     defaultSubtitle: "按个人主观通关体验排个座次，越靠左越夯",
-    description: "默认 16:9 横版头图比例（可切 3:4 竖版）",
+    description: "默认 2:3 竖版游戏封面（紧凑不切字，可切 16:9 横图）",
   },
   custom: {
     mode: "custom",

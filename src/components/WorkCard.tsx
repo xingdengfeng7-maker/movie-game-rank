@@ -12,7 +12,7 @@ const ASPECT_CLASS_MAP: Record<CardAspectRatio, string> = {
   "2:3": "w-[76px] sm:w-[84px] aspect-[2/3]",
   "3:4": "w-[84px] sm:w-[94px] aspect-[3/4]",
   "1:1": "w-[90px] sm:w-[100px] aspect-square",
-  "16:9": "w-[144px] sm:w-[162px] aspect-video",
+  "16:9": "w-[136px] sm:w-[152px] aspect-video",
 };
 
 interface WorkCardBodyProps {

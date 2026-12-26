@@ -16,7 +16,14 @@ export type TierLabelStyle =
   | "emboss-glow";
 
 /** 单个作品来源 */
-export type RankItemSource = "local" | "paste" | "tmdb" | "steam" | "rawg" | "demo";
+export type RankItemSource =
+  | "local"
+  | "paste"
+  | "tmdb"
+  | "steam"
+  | "bangumi"
+  | "rawg"
+  | "demo";
 
 /** 单张待排或已排作品卡片 */
 export interface RankItem {

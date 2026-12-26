@@ -5,6 +5,7 @@ const imageHosts = new Set([
   "cdn.akamai.steamstatic.com",
   "store.akamai.steamstatic.com",
   "media.rawg.io",
+  "lain.bgm.tv",
 ]);
 
 export function allowedImageUrl(raw: string): URL | null {

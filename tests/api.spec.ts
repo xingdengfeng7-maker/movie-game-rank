@@ -1,19 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { GET as searchMovie } from "../src/app/api/search/movie/route";
+import { GET as searchGame } from "../src/app/api/search/game/route";
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
 import { imageResponse, isPublicAddress } from "../src/lib/server/image-proxy";
-import { proxyUrl } from "../src/lib/cover-url";
+import { allowedImageUrl, proxyUrl } from "../src/lib/cover-url";
 import type { SearchResponse } from "../src/types/search";
 
 test("代理只接受白名单 HTTPS 地址，拒绝自定义端口、凭据和本地地址", async ({ request }) => {
   for (const url of [
-    "http://image.tmdb.org/a", "https://image.tmdb.org.example.com/a",
+    "http://image.tmdb.org/a", "https://image.tmdb.org.example.com/a", "https://lain.bgm.tv.example.com/a.jpg",
     "https://user@image.tmdb.org/a", "https://image.tmdb.org:444/a",
     "https://127.0.0.1/a", "https://[::1]/a", "file:///a",
   ]) {
     expect((await request.get(proxyUrl(url))).status()).toBe(400);
   }
+  expect(allowedImageUrl("https://lain.bgm.tv/pic/cover/l/a.jpg")?.hostname).toBe("lain.bgm.tv");
   for (const ip of [
     "127.0.0.1", "10.1.1.1", "172.16.0.1", "192.168.1.1", "169.254.1.1",
     "0.0.0.0", "100.64.0.1", "::1", "::ffff:127.0.0.1", "fc00::1", "fe80::1",
@@ -83,6 +85,79 @@ test("TMDB 中文参数、封面和年份映射，错误响应不含密钥", asy
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.TMDB_API_KEY;
     else process.env.TMDB_API_KEY = originalKey;
+  }
+});
+
+test("Bangumi 与 Steam 融合支持中文游戏桥接与主机独占返回", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input));
+      if (url.hostname === "api.bgm.tv") {
+        return Response.json({
+          data: [
+            {
+              id: 283730,
+              name: "Outer Wilds",
+              name_cn: "星际拓荒",
+              date: "2019-05-28",
+              images: { large: "https://lain.bgm.tv/pic/cover/l/outer.jpg" },
+            },
+            {
+              id: 999001,
+              name: "Zelda Console Exclusive",
+              name_cn: "塞尔达传说：示例",
+              date: "2023-05-12",
+              images: { large: "https://lain.bgm.tv/pic/cover/l/zelda.jpg" },
+            },
+          ],
+        });
+      }
+      if (url.hostname === "store.steampowered.com") {
+        const term = url.searchParams.get("term");
+        if (term === "Outer Wilds") {
+          return Response.json({
+            items: [{ id: 753640, type: "app", name: "Outer Wilds" }],
+          });
+        }
+        return Response.json({ items: [] });
+      }
+      throw new Error(`Unexpected fetch: ${url.href}`);
+    };
+
+    const res = await searchGame(new Request("http://localhost/api/search/game?q=星际拓荒"));
+    expect(res.status).toBe(200);
+    const data: SearchResponse = await res.json();
+    expect(data.results).toEqual([
+      {
+        source: "steam",
+        externalId: "753640",
+        title: "星际拓荒",
+        subtitle: "Outer Wilds",
+        year: 2019,
+        portrait: [
+          "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/753640/library_600x900_2x.jpg",
+          "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/753640/library_600x900.jpg",
+          "https://lain.bgm.tv/pic/cover/l/outer.jpg",
+        ],
+        landscape: [
+          "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/753640/header_2x.jpg",
+          "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/753640/header.jpg",
+          "https://lain.bgm.tv/pic/cover/l/outer.jpg",
+        ],
+      },
+      {
+        source: "bangumi",
+        externalId: "bgm-999001",
+        title: "塞尔达传说：示例",
+        subtitle: "Zelda Console Exclusive",
+        year: 2023,
+        portrait: ["https://lain.bgm.tv/pic/cover/l/zelda.jpg"],
+        landscape: ["https://lain.bgm.tv/pic/cover/l/zelda.jpg"],
+      },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 
