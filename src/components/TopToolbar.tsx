@@ -69,6 +69,7 @@ interface TopToolbarProps {
   onExportJsonTemplate: () => void;
   onImportJsonFile: (file: File) => void;
   onRetrySave: () => void;
+  retryLabel: string;
 }
 
 export function TopToolbar({
@@ -97,6 +98,7 @@ export function TopToolbar({
   onExportJsonTemplate,
   onImportJsonFile,
   onRetrySave,
+  retryLabel,
 }: TopToolbarProps) {
   const [backupOpen, setBackupOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -250,7 +252,7 @@ export function TopToolbar({
               aria-label="全部退回待排池"
               disabled={rankedCount === 0 || isDragging}
               onClick={onClearRankedToPool}
-              className="hidden h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted transition-colors enabled:hover:bg-surface-elevated enabled:hover:text-foreground disabled:opacity-35 lg:inline-flex"
+              className="hidden h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted transition-colors enabled:hover:bg-surface-elevated enabled:hover:text-foreground disabled:opacity-35 md:inline-flex"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden xl:inline">全部退回待排池</span>
@@ -347,7 +349,7 @@ export function TopToolbar({
             <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
-                <span className="truncate sm:whitespace-normal">
+                <span className="break-words">
                   {saveError || "浏览器本地存储异常，请先导出 JSON 备份以免丢失数据。"}
                 </span>
               </div>
@@ -357,7 +359,7 @@ export function TopToolbar({
                   onClick={onRetrySave}
                   className="rounded-md border border-red-500/40 bg-red-500/15 px-2.5 py-1 font-medium hover:bg-red-500/25"
                 >
-                  重试保存
+                  {retryLabel}
                 </button>
                 <button
                   type="button"

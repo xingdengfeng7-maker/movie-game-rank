@@ -17,8 +17,8 @@ interface SearchModalProps {
   onUpload: (files: File[]) => void;
 }
 
-function normalizeKey(s: string): string {
-  return s.toLowerCase().replace(/[\s:：·\-—_'"()（）]/g, "");
+export function searchKey(source: string, externalId: string): string {
+  return source + ":" + externalId;
 }
 
 function CoverChoice({
@@ -98,7 +98,7 @@ function CoverChoice({
           </span>
         ) : null}
 
-        {busy === externalId ? (
+        {busy === searchKey(result.source, externalId) ? (
           <div className="absolute inset-0 flex items-center justify-center bg-black/45 backdrop-blur-[1px]">
             <Loader2 className="h-6 w-6 animate-spin text-white" />
           </div>
@@ -137,6 +137,7 @@ export function SearchModal({
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [addedIds, setAddedIds] = useState<string[]>([]);
+  const [duplicate, setDuplicate] = useState<{ result: SearchResult; url: string } | null>(null);
   const [previewWide, setPreviewWide] = useState(aspectRatio === "16:9");
 
   useEffect(() => {
@@ -152,6 +153,7 @@ export function SearchModal({
     if (!query.trim() || loading || adding) return;
     const controller = new AbortController();
     pending.current = controller;
+    setDuplicate(null);
     setLoading(true);
     setResults([]);
     setMessage("");
@@ -174,10 +176,17 @@ export function SearchModal({
     }
   }
 
-  async function add(result: SearchResult, url: string) {
+  async function add(result: SearchResult, url: string, confirmed = false) {
+    const key = searchKey(result.source, result.externalId);
+    if (adding) return;
+    if (!confirmed && (existingKeys.has(key) || addedIds.includes(key))) {
+      setDuplicate({ result, url });
+      return;
+    }
+    setDuplicate(null);
     const controller = new AbortController();
     pending.current = controller;
-    setAdding(result.externalId);
+    setAdding(key);
     setMessage("");
     try {
       const response = await fetch(url, { signal: controller.signal });
@@ -201,7 +210,7 @@ export function SearchModal({
               : undefined,
         createdAt: new Date().toISOString(),
       });
-      setAddedIds((prev) => (prev.includes(externalId) ? prev : [...prev, externalId]));
+      setAddedIds((prev) => [...prev, key]);
       setMessage(`已将「${title}」加入待排池，可继续点击添加更多作品。`);
     } catch {
       if (!controller.signal.aborted) {
@@ -259,6 +268,7 @@ export function SearchModal({
                   onClick={() => {
                     if (key === kind) return;
                     pending.current?.abort();
+                    setDuplicate(null);
                     setKind(key);
                     setLoading(false);
                     setMessage("");
@@ -355,11 +365,19 @@ export function SearchModal({
             </button>
           </form>
 
-          <p role="status" className="text-xs leading-5 text-muted">
-            {loading
-              ? "正在搜索…"
-              : message || "点击封面连续加入待排池，图片将保存至当前浏览器。"}
-          </p>
+          {duplicate ? (
+            <div role="status" className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="min-w-0 flex-1 truncate">「{duplicate.result.title}」已在榜单中</span>
+              <button type="button" className="rounded-lg border border-border px-2 py-1.5"
+                onClick={() => setDuplicate(null)}>取消</button>
+              <button type="button" className="rounded-lg bg-foreground px-2 py-1.5 text-canvas"
+                onClick={() => void add(duplicate.result, duplicate.url, true)}>再次添加</button>
+            </div>
+          ) : (
+            <p role="status" className="text-xs leading-5 text-muted">
+              {loading ? "正在搜索…" : message || "点击封面连续加入待排池，图片将保存至当前浏览器。"}
+            </p>
+          )}
         </div>
 
         {!!results.length && (
@@ -371,17 +389,15 @@ export function SearchModal({
               )}
             >
               {results.map((result) => {
-                const isDup =
-                  existingKeys.has(result.externalId) ||
-                  existingKeys.has(normalizeKey(result.title));
+                const key = searchKey(result.source, result.externalId);
                 return (
                   <CoverChoice
-                    key={`${result.source}-${result.externalId}`}
+                    key={key}
                     result={result}
                     wide={previewWide}
                     busy={adding}
-                    alreadyInBoard={isDup}
-                    addedNow={addedIds.includes(result.externalId)}
+                    alreadyInBoard={existingKeys.has(key)}
+                    addedNow={addedIds.includes(key)}
                     onChoose={(url) => void add(result, url)}
                   />
                 );

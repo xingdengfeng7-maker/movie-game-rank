@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { SortableWorkCard } from "@/components/WorkCard";
 
 interface UnrankedPoolProps {
+  poolRef: React.RefObject<HTMLElement | null>;
   items: RankItem[];
   aspectRatio: CardAspectRatio;
   density?: CardDensity;
@@ -42,6 +43,7 @@ interface UnrankedPoolProps {
 }
 
 export function UnrankedPool({
+  poolRef,
   items,
   aspectRatio,
   density = "compact",
@@ -105,9 +107,9 @@ export function UnrankedPool({
   };
 
   const isDockedDesktop = pinned;
-
   return (
     <section
+      ref={poolRef}
       aria-label="待排作品池"
       data-export-ignore="true"
       data-pool-pinned={pinned ? "true" : "false"}

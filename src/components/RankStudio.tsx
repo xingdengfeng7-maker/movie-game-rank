@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   closestCorners,
   pointerWithin,
@@ -48,7 +48,6 @@ import {
 } from "@/lib/presets";
 import {
   createDemoCardsForMode,
-  createInitialDemoBoards,
   createTextPosterCover,
 } from "@/lib/demo-data";
 import {
@@ -58,18 +57,16 @@ import {
 import {
   downloadJsonFile,
   loadPoolPrefs,
-  loadStudioState,
   loadTheme,
   parseImportedPackage,
   savePoolPrefs,
-  saveStudioState,
   saveTheme,
 } from "@/lib/storage";
 import { exportBoardToPng } from "@/lib/export-image";
 import { cn, createId } from "@/lib/utils";
-import { useBoardHistory } from "./useBoardHistory";
-import { SearchModal } from "./SearchModal";
-import { TopToolbar, type SaveStatus } from "@/components/TopToolbar";
+import { useStudioPersistence } from "./useStudioPersistence";
+import { searchKey, SearchModal } from "./SearchModal";
+import { TopToolbar } from "@/components/TopToolbar";
 import { TierRowCard } from "@/components/TierRowCard";
 import { UnrankedPool } from "@/components/UnrankedPool";
 import { BoardManagerModal } from "@/components/BoardManagerModal";
@@ -83,10 +80,6 @@ interface ToastMessage {
   id: string;
   text: string;
   tone: "success" | "info" | "error";
-}
-
-function normalizeKey(s: string): string {
-  return s.toLowerCase().replace(/[\s:：·\-—_'"()（）]/g, "");
 }
 
 function findContainerOfItem(board: RankBoard, id: string): string | null {
@@ -154,10 +147,10 @@ const studioCollisionDetection: CollisionDetection = (args) => {
 };
 
 export function RankStudio() {
-  const [hydrated, setHydrated] = useState(false);
-  const [activeBoardId, setActiveBoardId] = useState<string>("");
-  const { boards, setBoards, updateActiveBoard, step, canUndo, canRedo } =
-    useBoardHistory(activeBoardId);
+  const {
+    boards, setBoards, activeBoardId, setActiveBoardId, updateActiveBoard, step,
+    canUndo, canRedo, hydrated, saveStatus, saveError, retry, retryLabel,
+  } = useStudioPersistence();
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [dragTarget, setDragTarget] = useState<string | null>(null);
@@ -177,23 +170,11 @@ export function RankStudio() {
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  // 本地自动保存真实状态（绝不静默吞错）
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
-  const [saveError, setSaveError] = useState("");
-  const [readBlocked, setReadBlocked] = useState(false);
-
+  const poolRef = useRef<HTMLElement>(null);
+  const studioRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   const mobileAppearanceBtnRef = useRef<HTMLButtonElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveSeqRef = useRef(0);
-  const dirtyRef = useRef(false);
-  const latestStateRef = useRef<{ boards: RankBoard[]; activeBoardId: string }>({
-    boards: [],
-    activeBoardId: "",
-  });
-
-  latestStateRef.current = { boards, activeBoardId };
 
   const showToast = useCallback(
     (text: string, tone: ToastMessage["tone"] = "success") => {
@@ -204,38 +185,6 @@ export function RankStudio() {
     [],
   );
 
-  const flushSave = useCallback(
-    async (overrideBoards?: RankBoard[], overrideActiveId?: string) => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      const nextBoards = overrideBoards ?? latestStateRef.current.boards;
-      const nextActiveId = overrideActiveId ?? latestStateRef.current.activeBoardId;
-      if (nextBoards.length === 0 || !nextActiveId) return;
-
-      const seq = saveSeqRef.current + 1;
-      saveSeqRef.current = seq;
-      setSaveStatus("saving");
-
-      const result = await saveStudioState(nextBoards, nextActiveId);
-      // 忽略已过期的旧写入结果，避免旧状态覆盖新状态
-      if (seq !== saveSeqRef.current) return;
-
-      if (result.ok) {
-        dirtyRef.current = false;
-        setReadBlocked(false);
-        setSaveError("");
-        setSaveStatus("saved");
-      } else {
-        setSaveError(result.message);
-        setSaveStatus(result.reason === "unavailable" ? "unavailable" : "error");
-      }
-    },
-    [],
-  );
-
-  // 首次挂载：从 IndexedDB 恢复多年度榜单，读取异常时绝不用默认示例覆盖已有存储
   useEffect(() => {
     const initialTheme = loadTheme();
     setTheme(initialTheme);
@@ -244,35 +193,7 @@ export function RankStudio() {
     const poolPrefs = loadPoolPrefs();
     setPoolPinned(poolPrefs.pinned);
     setPoolCollapsed(poolPrefs.collapsed);
-
-    let cancelled = false;
-    void loadStudioState().then((res) => {
-      if (cancelled) return;
-      if (res.status === "loaded") {
-        setBoards(res.state.boards);
-        setActiveBoardId(res.state.activeBoardId);
-        setSaveStatus("saved");
-      } else if (res.status === "empty") {
-        const demos = createInitialDemoBoards(getCurrentYear());
-        setBoards(demos);
-        setActiveBoardId(demos[0].id);
-        setSaveStatus("idle");
-      } else {
-        // 读取失败或存储不可用：仅在内存中载入演示视图，并阻止自动覆写
-        const demos = createInitialDemoBoards(getCurrentYear());
-        setBoards(demos);
-        setActiveBoardId(demos[0].id);
-        setReadBlocked(true);
-        setSaveError(res.message);
-        setSaveStatus(res.status);
-      }
-      setHydrated(true);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [setBoards]);
+  }, []);
 
   // 同步深浅色主题
   useEffect(() => {
@@ -287,53 +208,22 @@ export function RankStudio() {
     savePoolPrefs({ pinned: poolPinned, collapsed: poolCollapsed });
   }, [poolPinned, poolCollapsed, hydrated]);
 
-  // 防抖写入 IndexedDB（读取失败被阻塞时等待用户显式重试保存，不自动覆盖）
-  const isFirstRenderRef = useRef(true);
-  useEffect(() => {
-    if (!hydrated || boards.length === 0 || !activeBoardId) return;
-    if (isFirstRenderRef.current) {
-      isFirstRenderRef.current = false;
-      return;
-    }
-    if (readBlocked) return;
-
-    dirtyRef.current = true;
-    setSaveStatus("saving");
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      void flushSave();
-    }, 260);
-
+  useLayoutEffect(() => {
+    const pool = poolRef.current;
+    const root = studioRef.current;
+    if (!pool || !root) return;
+    const measure = () => {
+      const height = getComputedStyle(pool).position === "fixed" ? pool.offsetHeight : 0;
+      root.style.setProperty("--pool-height", height + "px");
+    };
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(pool);
     return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
+      observer.disconnect();
+      root.style.removeProperty("--pool-height");
     };
-  }, [boards, activeBoardId, hydrated, readBlocked, flushSave]);
-
-  // 页面切到后台 / 即将关闭时尽力刷新待保存更改
-  useEffect(() => {
-    if (!hydrated) return;
-    const handleVisibility = () => {
-      if (document.visibilityState === "hidden" && dirtyRef.current && !readBlocked) {
-        void flushSave();
-      }
-    };
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (dirtyRef.current && !readBlocked) {
-        void flushSave();
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
-  }, [hydrated, readBlocked, flushSave]);
+  }, [hydrated, poolPinned, mobilePoolOpen]);
 
   const savedBoard = boards.find((b) => b.id === activeBoardId) ?? boards[0];
   const activeBoard = useMemo(
@@ -484,7 +374,7 @@ export function RankStudio() {
 
   // @dnd-kit 传感器：长按防误触，保证移动端正常上下滑动页面
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: { distance: 6 },
     }),
     useSensor(TouchSensor, {
@@ -783,17 +673,6 @@ export function RankStudio() {
     showToast(`已将 ${rankedIds.length} 项作品退回待排池（可按 Ctrl+Z 撤销）`, "info");
   }, [activeBoard, showToast, updateActiveBoard]);
 
-  // 多年度榜单管理（切换前刷新待保存数据）
-  const handleSelectBoard = useCallback(
-    (boardId: string) => {
-      if (dirtyRef.current && !readBlocked) {
-        void flushSave();
-      }
-      setActiveBoardId(boardId);
-    },
-    [flushSave, readBlocked],
-  );
-
   const handleCreateBoard = useCallback(
     (mode: BoardMode, year: number) => {
       const created = createBoard(mode, year);
@@ -801,7 +680,7 @@ export function RankStudio() {
       setActiveBoardId(created.id);
       showToast(`已创建空白榜单「${created.title}」`);
     },
-    [setBoards, showToast],
+    [setBoards, setActiveBoardId, showToast],
   );
 
   const handleDuplicateBoard = useCallback(
@@ -818,7 +697,7 @@ export function RankStudio() {
       setActiveBoardId(cloned.id);
       showToast("已复制榜单副本");
     },
-    [boards, setBoards, showToast],
+    [boards, setBoards, setActiveBoardId, showToast],
   );
 
   const handleDeleteBoard = useCallback(
@@ -829,7 +708,7 @@ export function RankStudio() {
       setBoards((prev) => prev.filter((b) => b.id !== boardId));
       showToast("已删除榜单", "info");
     },
-    [activeBoardId, boards, setBoards, showToast],
+    [activeBoardId, boards, setBoards, setActiveBoardId, showToast],
   );
 
   // 导出 PNG / JSON 与导入 JSON
@@ -884,16 +763,14 @@ export function RankStudio() {
         showToast(message, "error");
       }
     },
-    [setBoards, showToast],
+    [setBoards, setActiveBoardId, showToast],
   );
 
   const existingSearchKeys = useMemo(() => {
     const keys = new Set<string>();
     if (!activeBoard) return keys;
     for (const item of Object.values(activeBoard.items)) {
-      if (item.externalId) keys.add(item.externalId);
-      if (item.title) keys.add(normalizeKey(item.title));
-      if (item.subtitle) keys.add(normalizeKey(item.subtitle));
+      if (item.externalId && item.source) keys.add(searchKey(item.source, item.externalId));
     }
     return keys;
   }, [activeBoard]);
@@ -927,7 +804,7 @@ export function RankStudio() {
   const currentDensity: CardDensity = activeBoard.cardDensity ?? "compact";
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-canvas text-foreground transition-colors">
+    <div ref={studioRef} className="min-h-screen overflow-x-clip bg-canvas text-foreground transition-colors">
       <TopToolbar
         board={activeBoard}
         boardCount={boards.length}
@@ -977,19 +854,14 @@ export function RankStudio() {
         onExportJsonFull={handleExportJsonFull}
         onExportJsonTemplate={() => setTemplateExportOpen(true)}
         onImportJsonFile={(file) => void handleImportJsonFile(file)}
-        onRetrySave={() => void flushSave()}
+        onRetrySave={retry}
+        retryLabel={retryLabel}
       />
 
       <main
         className={cn(
           "mx-auto max-w-[1440px] px-3 pt-3 sm:px-5 sm:pt-4",
-          // 移动端留出底部操作栏安全距离；桌面端按固定待排池高度留白，绝不遮挡最后一档和新增档位
-          "pb-24",
-          poolPinned
-            ? poolCollapsed
-              ? "md:pb-20"
-              : "md:pb-[230px]"
-            : "md:pb-10",
+          "pb-24 md:pb-[calc(var(--pool-height,0px)+24px)]",
         )}
       >
         {/* 示例榜单轻提示条（导出时自动隐藏） */}
@@ -1178,6 +1050,7 @@ export function RankStudio() {
 
           {/* 桌面端固定底部待排池 / 移动端抽屉待排池（导出时自动隐藏） */}
           <UnrankedPool
+            poolRef={poolRef}
             items={unrankedItems}
             aspectRatio={activeBoard.aspectRatio}
             density={currentDensity}
@@ -1324,7 +1197,7 @@ export function RankStudio() {
         boards={boards}
         activeBoardId={activeBoard.id}
         onClose={() => setBoardManagerOpen(false)}
-        onSelectBoard={handleSelectBoard}
+        onSelectBoard={setActiveBoardId}
         onCreateBoard={handleCreateBoard}
         onDuplicateBoard={handleDuplicateBoard}
         onDeleteBoard={handleDeleteBoard}
@@ -1366,8 +1239,7 @@ export function RankStudio() {
           data-export-ignore="true"
           className={cn(
             "fixed right-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md animate-fade-in",
-            "bottom-20 md:bottom-6",
-            poolPinned && !poolCollapsed && "md:bottom-[218px]",
+            "pointer-events-none bottom-[max(5rem,calc(var(--pool-height,0px)+12px))] md:bottom-[max(1.5rem,calc(var(--pool-height,0px)+12px))]",
             toast.tone === "error"
               ? "border-red-500/40 bg-red-950/90 text-red-100"
               : toast.tone === "info"

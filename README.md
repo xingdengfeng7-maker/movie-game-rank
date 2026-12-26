@@ -2,7 +2,7 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 已完成 Stage 1～6 全部开发、稳定性加固、移动端适配与 16 项 Playwright 端到端测试。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 本地版本已完成 Stage 6.5，包含 28 项 Playwright 测试。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank&env=TMDB_API_KEY&envDescription=Optional%20TMDB%20API%20Key%20for%20online%20movie%20search&envLink=https%3A%2F%2Fwww.themoviedb.org%2Fsettings%2Fapi)
 
@@ -36,6 +36,15 @@
   - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。
 - **撤销和重做**（Ctrl+Z / Ctrl+Y）按榜单分别保留最近 30 步操作。
 - **高清净版导图**：`html-to-image` 导出 2x 高清 PNG，窄屏自动离屏渲染为 `1200px` 宽版排版，超大型榜单自动安全降采样防内存溢出。
+
+## 本地存档与多标签页
+
+首次打开新版时，浏览器会在同一个 IndexedDB 事务内将旧版整组存档迁移为按榜单存储。迁移失败会回滚。新旧版本的 JSON 备份格式保持兼容。升级时请刷新其他已打开的旧版页面。若要回退到旧版应用，请提前逐榜导出完整备份，旧版不能直接读取新版的本地索引。
+
+- **读取失败**时，示例榜单只在本页临时使用。若在临时榜单上做了修改，请先导出完整备份，再点「重试读取」重新载入。
+- **写入失败**时，先保留当前页面。可以导出备份，解决存储问题后点「重试保存」。
+- 多个标签页可以分别编辑不同榜单。同一榜单发生冲突时，先保存的版本会保留，另一页可点「保留为副本」。过期的删除请求也会被拦截。
+- 搜索结果按来源和作品 ID 识别。重复点击已有作品时，选择「再次添加」才会创建另一张卡片。
 
 ## 本地开发
 

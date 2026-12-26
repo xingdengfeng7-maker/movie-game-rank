@@ -75,3 +75,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* 触摸屏上整张卡片都是编辑入口，隐藏的鼠标按钮不能拦截触摸。 */
+@media (pointer: coarse), (hover: none) {
+  .card-actions {
+    display: none;
+  }
+}

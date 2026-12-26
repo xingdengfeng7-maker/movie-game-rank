@@ -15,7 +15,7 @@
 
 ---
 
-## 2. 四阶段接力分工（Antigravity × Codex）
+## 2. 阶段接力分工（Antigravity × Codex）
 
 每次工具交接必须先通过 `npm run typecheck && npm run lint && npm run build` 并完成一次干净的 `git commit`。
 
@@ -27,6 +27,7 @@
 | Stage 4 | Antigravity | 统一搜索/裁剪/归档弹窗视觉质感、最终浏览器体验验收、Vercel 一键部署入口与 `README.md` 实拍截图 | 已完成 |
 | Stage 5 | Antigravity | 稳定性与功能缺陷修复：Portal 视口感知档位编辑器与浮动菜单/移动抽屉、IndexedDB 真实保存状态反馈与防覆写保护、动态年份与历史年份支持、清空与删除安全区分、模板包隐私与打乱选项 | 已完成 |
 | Stage 6 | Antigravity | 桌面端单行紧凑顶栏与统一外观面板、可固定/收起底部待排池、移动端独立布局与触摸适配、离屏 1200px 宽版 2x PNG 导出、10 视口实测与 10/30/60/100 项规模回归测试 | 已完成 |
+| Stage 6.5 | Codex | 存档事务迁移、按榜单版本检测跨页冲突、触摸拖拽与误删保护、底栏动态留白、重复添加确认和回归测试 | 已完成 |
 
 ---
 
@@ -68,6 +69,7 @@ src/
 │   ├── ItemEditModal.tsx   # 作品详情编辑、裁剪入口与快捷移动弹窗
 │   ├── SearchModal.tsx     # Steam + Bangumi / TMDB 在线搜索（支持连续添加、重复标记、竖/横版预览切换）
 │   ├── CoverCropper.tsx    # 基于 react-easy-crop 的按比例封面裁剪弹窗（支持重置裁剪）
+│   ├── useStudioPersistence.ts # 保存队列、跨页同步、读写异常与冲突副本
 │   └── useBoardHistory.ts  # 按榜单隔离的 Undo/Redo 历史栈（每榜最多 30 步）
 ├── lib/
 │   ├── presets.ts          # 默认“从夯到拉”五档、5 种艺术字、10 色色板、模式预设、createBoard 与 buildTemplatePackage
@@ -86,6 +88,8 @@ src/
 tests/
 ├── api.spec.ts             # 图片代理 SSRF 防护与双引擎搜索接口测试
 ├── studio.spec.ts          # Playwright 端到端交互、响应式、保存状态、模板隐私与导图回归测试
+├── persistence.spec.ts     # 存档迁移回滚、读取失败与并发修改保护
+├── interaction.spec.ts     # 触摸手势、动态底栏与搜索去重
 └── scale.spec.ts           # 大规模榜单（10 / 30 / 60 / 100 项）稳定与安全导出测试
 ```
 

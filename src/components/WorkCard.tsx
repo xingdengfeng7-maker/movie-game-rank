@@ -98,14 +98,15 @@ export function WorkCardBody({
       {!isOverlay ? (
         <div
           data-export-ignore="true"
-          className="absolute right-1 top-1 z-20 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100"
+          className="card-actions absolute right-1 top-1 z-20 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100"
         >
           {onEdit ? (
             <button
               type="button"
               aria-label={`编辑 ${item.title}`}
               title="编辑作品"
-              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 onEdit();
@@ -120,7 +121,8 @@ export function WorkCardBody({
               type="button"
               aria-label={`退回待排池 ${item.title}`}
               title="退回待排池"
-              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 onReturnToPool();
@@ -135,7 +137,8 @@ export function WorkCardBody({
               type="button"
               aria-label={`删除 ${item.title}`}
               title="删除卡片"
-              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 onRemove();
@@ -191,6 +194,7 @@ export function SortableWorkCard({
     },
   });
 
+  const touched = React.useRef(false);
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -203,9 +207,10 @@ export function SortableWorkCard({
       {...attributes}
       {...listeners}
       data-item-id={item.id}
-      onClick={(e) => {
+      onPointerDownCapture={(e) => { touched.current = e.pointerType === "touch"; }}
+      onClickCapture={(e) => {
         // 移动端/触摸点击直接打开编辑与快捷移动面板，不依赖 hover
-        if (window.matchMedia("(pointer: coarse)").matches && !isDragging) {
+        if ((touched.current || window.matchMedia("(pointer: coarse)").matches) && !isDragging) {
           e.stopPropagation();
           onEdit(item);
         }
