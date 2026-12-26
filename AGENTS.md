@@ -28,6 +28,7 @@
 | Stage 5 | Antigravity | 稳定性与功能缺陷修复：Portal 视口感知档位编辑器与浮动菜单/移动抽屉、IndexedDB 真实保存状态反馈与防覆写保护、动态年份与历史年份支持、清空与删除安全区分、模板包隐私与打乱选项 | 已完成 |
 | Stage 6 | Antigravity | 桌面端单行紧凑顶栏与统一外观面板、可固定/收起底部待排池、移动端独立布局与触摸适配、离屏 1200px 宽版 2x PNG 导出、10 视口实测与 10/30/60/100 项规模回归测试 | 已完成 |
 | Stage 6.5 | Codex | 存档事务迁移、按榜单版本检测跨页冲突、触摸拖拽与误删保护、底栏动态留白、重复添加确认和回归测试 | 已完成 |
+| Stage 7 | Antigravity | 独立高清导出预览与三档分享布局、CSS RGB 透明度令牌修复与紧凑不透明待排池、10 种几何插画 23 项原创示例海报、轻量 Tooltip 与移动端编辑弹窗精修、33 项测试与 12 视口/100 WebP 压测 | 已完成 |
 
 ---
 
@@ -45,6 +46,7 @@ docs/
     ├── studio-dark.png     # 桌面暗色画廊工作台实拍截图
     ├── studio-light.png    # 桌面浅色极简工作台实拍截图
     ├── mobile-studio.png   # 移动端 390×844 主界面实拍截图
+    ├── export-preview.png  # 独立导出预览与排版弹窗截图
     └── export-2x-dark.png  # 2x 高清净版 PNG 导出效果图
 src/
 ├── app/
@@ -66,6 +68,9 @@ src/
 │   ├── UnrankedPool.tsx    # 可固定/收起桌面底栏 & 移动端抽屉待排池（在线搜索、批量传图、手动建卡、删除确认）
 │   ├── BoardManagerModal.tsx # 多年度榜单管理弹窗（动态年份+自定义年份、按年分组、两步删除确认）
 │   ├── TemplateExportModal.tsx # 分享模板包隐私与打乱导出选项弹窗
+│   ├── ExportBoard.tsx     # 独立于视口宽度的净版分享榜单渲染器（预览与下载共用）
+│   ├── ExportPreviewModal.tsx # 高清导出预览与排版/倍率/内容开关弹窗
+│   ├── Tooltip.tsx         # 轻量 Portal 悬停提示组件（桌面端启用，不进导出图）
 │   ├── ItemEditModal.tsx   # 作品详情编辑、裁剪入口与快捷移动弹窗
 │   ├── SearchModal.tsx     # Steam + Bangumi / TMDB 在线搜索（支持连续添加、重复标记、竖/横版预览切换）
 │   ├── CoverCropper.tsx    # 基于 react-easy-crop 的按比例封面裁剪弹窗（支持重置裁剪）
@@ -77,19 +82,23 @@ src/
 │   ├── image.ts            # 上传/粘贴图片 Canvas 压缩（WebP/JPEG）、裁图输出与标题提取
 │   ├── cover-url.ts        # 封面域名白名单校验与同源代理地址构造
 │   ├── storage.ts          # idb-keyval IndexedDB 持久化、主题存取与 Zod JSON 导入校验
-│   ├── export-image.ts     # html-to-image 2x 净版 PNG 导出（自动跳过 data-export-ignore="true"）
+│   ├── export-layout.ts    # 自动适配/标准宽版/紧凑分享布局计算与安全倍率限制
+│   ├── export-prefs.ts     # 独立轻量导出偏好 localStorage 存取（不改动榜单数据）
+│   ├── export-image.ts     # html-to-image 净版 PNG 导出与封面解码严格校验
 │   ├── utils.ts            # cn()、createId()、getContrastTextColor() 与 UTF-8 安全 svgToBase64DataUrl()
 │   └── server/
 │       ├── image-proxy.ts  # TLS lookup 公网 IP 校验、防重定向、大小与 MIME 限制
 │       └── search.ts       # 搜索参数校验与上游请求封装
 └── types/
     ├── rank.ts             # 榜单、作品、档位、模板包核心 TypeScript Schema
+    ├── export.ts           # 导出布局、清晰度、内容开关与结果类型定义
     └── search.ts           # 搜索响应与结果类型定义
 tests/
 ├── api.spec.ts             # 图片代理 SSRF 防护与双引擎搜索接口测试
 ├── studio.spec.ts          # Playwright 端到端交互、响应式、保存状态、模板隐私与导图回归测试
 ├── persistence.spec.ts     # 存档迁移回滚、读取失败与并发修改保护
 ├── interaction.spec.ts     # 触摸手势、动态底栏与搜索去重
+├── export.spec.ts          # 导出预览、三档布局、倍率尺寸、移动端一致性、坏图报错与紧凑底栏测试
 └── scale.spec.ts           # 大规模榜单（10 / 30 / 60 / 100 项）稳定与安全导出测试
 ```
 

@@ -2,22 +2,25 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 本地版本已完成 Stage 6.5，包含 28 项 Playwright 测试。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 本地版本已完成 Stage 7，包含 33 项 Playwright 测试。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank&env=TMDB_API_KEY&envDescription=Optional%20TMDB%20API%20Key%20for%20online%20movie%20search&envLink=https%3A%2F%2Fwww.themoviedb.org%2Fsettings%2Fapi)
 
 ## 界面与导出效果
 
-### 桌面端暗色画廊工作台（单行顶栏 + 固定可折叠待排池）
+### 桌面端暗色画廊工作台（单行顶栏 + 紧凑固定待排池 + 23 项原创示例）
 ![movie-game-rank 桌面暗色工作台](./docs/screenshots/studio-dark.png)
 
-### 桌面端浅色极简工作台
+### 桌面端浅色极简工作台（纯白不透明底栏）
 ![movie-game-rank 桌面浅色工作台](./docs/screenshots/studio-light.png)
 
-### 移动端独立响应式布局（390×844 单屏完整展示五档 + 底部快捷栏）
+### 独立高清导出预览与排版弹窗（自动适配 / 标准宽版 / 紧凑分享 + 1x–3x）
+![movie-game-rank 导出预览弹窗](./docs/screenshots/export-preview.png)
+
+### 移动端独立响应式布局（390×844 单屏清晰呈现 + 底部快捷栏）
 ![movie-game-rank 移动端界面](./docs/screenshots/mobile-studio.png)
 
-### 2x 高清净版 PNG 导出效果（移动端亦自动离屏按 1200px 宽版导出）
+### 2x 高清净版 PNG 导出效果（移动端与桌面端共享独立宽版渲染）
 ![movie-game-rank 2x 高清导出图](./docs/screenshots/export-2x-dark.png)
 
 ## 核心特性
@@ -35,7 +38,8 @@
   - TMDB 可选 API Key 中文搜电影（服务端统一配置，访客免填 Key）；
   - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。
 - **撤销和重做**（Ctrl+Z / Ctrl+Y）按榜单分别保留最近 30 步操作。
-- **高清净版导图**：`html-to-image` 导出 2x 高清 PNG，窄屏自动离屏渲染为 `1200px` 宽版排版，超大型榜单自动安全降采样防内存溢出。
+- **高清净版导图与导出预览**：顶栏采用分段式导出主按钮（左键一键直出高清 PNG，右侧下拉打开独立导出预览弹窗）；支持 **自动适配 / 标准宽版（1200px）/ 紧凑分享** 三种布局、`1x / 2x / 3x` 清晰度（超大画布安全降采样提醒）、以及独立的片名 / 空档位 / 统计进度 / 副标题 / 底部署名 / 排序说明 / 备注图标开关，预览与最终下载共用独立于视口宽度的 `<ExportBoard>` 渲染器，且绝不修改原榜单数据。
+- **紧凑固定待排池与原创示例画廊**：桌面固定态待排池采用独立小尺寸缩略图（`2:3` 为 `58×87px`），整体高度降至 `152px`（`1280×720` 下占比 `21.1%`），并修复浅色模式透明透色问题；内置 10 种几何插画风格、电影/游戏各 23 项纯本地 SVG 示例海报（已排 18 / 待排 5），点击「开始我的榜单」仍创建真正空白榜单且绝不覆盖已有存档。
 
 ## 本地存档与多标签页
 
