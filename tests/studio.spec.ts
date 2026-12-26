@@ -166,3 +166,20 @@ test("完整备份与模板包可回读，旧版缺省字体兼容，非法外�
     await expect(page.getByText(/无效的 v1 榜单文件/)).toBeVisible();
   }
 });
+
+test("一键清空榜单可将全部作品退回待排池并支持撤销", async ({ page }) => {
+  const clearBtn = page.getByRole("button", { name: "清空榜单", exact: true });
+  const pool = page.getByRole("region", { name: "待排作品池" });
+
+  await expect(clearBtn).toBeEnabled();
+  await clearBtn.click();
+
+  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 0 / 6");
+  await expect(pool.locator("[data-item-id]")).toHaveCount(6);
+  await expect(clearBtn).toBeDisabled();
+
+  await page.keyboard.press("Control+z");
+  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 3 / 6");
+  await expect(pool.locator("[data-item-id]")).toHaveCount(3);
+  await expect(clearBtn).toBeEnabled();
+});

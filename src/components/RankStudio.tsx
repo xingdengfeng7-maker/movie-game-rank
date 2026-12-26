@@ -18,7 +18,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { CheckCircle2, Info, Plus, Redo2, Type, Undo2 } from "lucide-react";
+import { CheckCircle2, Info, Plus, Redo2, RotateCcw, Type, Undo2 } from "lucide-react";
 import type {
   BoardMode,
   CardAspectRatio,
@@ -582,6 +582,36 @@ export function RankStudio() {
     showToast("已清空待排池", "info");
   }, [showToast, updateActiveBoard]);
 
+  const handleClearRankedToPool = useCallback(() => {
+    if (!activeBoard) return;
+    const rankedIds = activeBoard.tiers.flatMap((tier) =>
+      tier.itemIds.filter((id) => Boolean(activeBoard.items[id])),
+    );
+    if (rankedIds.length === 0) return;
+
+    updateActiveBoard((board) => {
+      const seen = new Set(board.unrankedIds);
+      const collected: string[] = [];
+      for (const tier of board.tiers) {
+        for (const id of tier.itemIds) {
+          if (board.items[id] && !seen.has(id)) {
+            seen.add(id);
+            collected.push(id);
+          }
+        }
+      }
+      if (collected.length === 0) return board;
+      return {
+        ...board,
+        tiers: board.tiers.map((tier) => ({ ...tier, itemIds: [] })),
+        unrankedIds: [...collected, ...board.unrankedIds],
+        updatedAt: new Date().toISOString(),
+      };
+    });
+
+    showToast(`已将 ${rankedIds.length} 项作品退回待排池（可按 Ctrl+Z 撤销）`, "info");
+  }, [activeBoard, showToast, updateActiveBoard]);
+
   // 多年度榜单管理
   const handleCreateBoard = useCallback(
     (mode: BoardMode, year: number) => {
@@ -774,10 +804,20 @@ export function RankStudio() {
                 );
               })}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <p className="mr-2 hidden text-[11px] text-muted xl:block">
                 {currentTierStyleOption.description}
               </p>
+              <button
+                type="button"
+                title="将当前表中已排作品全部退回待排池（支持 Ctrl+Z 撤销）"
+                disabled={rankedCount === 0 || !!activeDragId}
+                onClick={handleClearRankedToPool}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-surface-elevated/70 px-2.5 py-1 text-xs font-medium text-muted transition-colors enabled:hover:border-foreground/30 enabled:hover:text-foreground disabled:opacity-35"
+              >
+                <RotateCcw size={14} />
+                清空榜单
+              </button>
               <button type="button" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled={!canUndo || !!activeDragId}
                 className="rounded-lg p-1.5 enabled:hover:bg-surface-elevated disabled:opacity-30" onClick={() => step("past")}>
                 <Undo2 size={16} />
