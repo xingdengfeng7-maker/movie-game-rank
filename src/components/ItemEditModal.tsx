@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ImagePlus, Trash2, X } from "lucide-react";
-import type { RankItem, TierRow } from "@/types/rank";
+import { CoverCropper } from "./CoverCropper";
+import { Crop, ImagePlus, Trash2, X } from "lucide-react";
+import type { CardAspectRatio, RankItem, TierRow } from "@/types/rank";
 import { compressImageFileToDataUrl } from "@/lib/image";
+import { displayCoverUrl } from "@/lib/cover-url";
 import { cn } from "@/lib/utils";
 
 interface ItemEditModalProps {
+  aspectRatio: CardAspectRatio;
   item: RankItem | null;
   tiers: TierRow[];
   currentContainerId: string | null;
@@ -17,6 +20,7 @@ interface ItemEditModalProps {
 
 export function ItemEditModal({
   item,
+  aspectRatio,
   tiers,
   currentContainerId,
   onClose,
@@ -28,7 +32,8 @@ export function ItemEditModal({
   const [year, setYear] = useState("");
   const [platform, setPlatform] = useState("");
   const [note, setNote] = useState("");
-  const [coverUrl, setCoverUrl] = useState("");
+  const [coverUrl, setCoverUrl] = useState(item?.coverUrl ?? "");
+  const [cropping, setCropping] = useState(false);
   const [targetContainerId, setTargetContainerId] = useState("unranked");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -45,6 +50,7 @@ export function ItemEditModal({
 
   if (!item) return null;
 
+  const previewUrl = displayCoverUrl(coverUrl);
   const handleReplaceImage = async (file: File) => {
     const compressed = await compressImageFileToDataUrl(file);
     setCoverUrl(compressed);
@@ -68,19 +74,32 @@ export function ItemEditModal({
     onClose();
   };
 
+  const overlay = "fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm";
+  if (cropping && previewUrl) {
+    return (
+      <div data-export-ignore="true" className={overlay} onClick={() => setCropping(false)}>
+        <CoverCropper
+          src={previewUrl}
+          ratio={aspectRatio}
+          onCancel={() => setCropping(false)}
+          onApply={(url) => {
+            setCoverUrl(url);
+            setCropping(false);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div
-      data-export-ignore="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <div data-export-ignore="true" className={overlay} onClick={onClose}>
       <form
         role="dialog"
         aria-modal="true"
         aria-label="编辑作品"
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-bold text-foreground">编辑作品与快捷归档</h2>
@@ -95,37 +114,43 @@ export function ItemEditModal({
 
         <div className="space-y-4 p-5">
           <div className="flex gap-4">
-            <div className="relative h-28 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-surface-elevated">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={coverUrl}
-                alt={title}
-                className="h-full w-full object-cover"
-              />
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    void handleReplaceImage(file);
-                    e.target.value = "";
-                  }
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded bg-black/75 py-1 text-[10px] font-medium text-white backdrop-blur-sm hover:bg-black"
-              >
-                <ImagePlus className="h-3 w-3" />
-                换封面
+            <div className="w-24 shrink-0 space-y-2">
+              <div style={{ aspectRatio: aspectRatio.replace(":", "/") }} className="relative overflow-hidden rounded-lg border border-border bg-surface-elevated">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewUrl}
+                  alt={title}
+                  className="h-full w-full object-cover"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      void handleReplaceImage(file);
+                      e.target.value = "";
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute inset-x-1 bottom-1 inline-flex items-center justify-center gap-1 rounded bg-black/75 py-1 text-[10px] font-medium text-white backdrop-blur-sm hover:bg-black"
+                >
+                  <ImagePlus className="h-3 w-3" />
+                  换封面
+                </button>
+              </div>
+              <button type="button" disabled={!previewUrl} onClick={() => setCropping(true)}
+                className="flex w-full items-center justify-center gap-1 rounded-lg border border-border py-1.5 text-xs hover:bg-surface-elevated">
+                <Crop size={13} />裁剪封面
               </button>
             </div>
 
-            <div className="flex-1 space-y-2.5">
+            <div className="min-w-0 flex-1 space-y-2.5">
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-muted">
                   作品名称

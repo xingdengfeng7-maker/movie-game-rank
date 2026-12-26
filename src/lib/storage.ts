@@ -1,25 +1,58 @@
 import { get, set } from "idb-keyval";
-import type {
-  BoardMode,
-  CardAspectRatio,
-  RankBoard,
-  RankItem,
-  TemplatePackageType,
-  ThemeMode,
-  TierLabelStyle,
-} from "@/types/rank";
-import { DEFAULT_TIER_STYLE, TIER_LABEL_STYLES } from "@/lib/presets";
+import { z } from "zod";
+import type { RankBoard, RankItem, TemplatePackageType, ThemeMode } from "@/types/rank";
+import { localCoverUrl } from "@/lib/cover-url";
+import { DEFAULT_TIER_STYLE, MODE_PRESETS } from "@/lib/presets";
 import { createId } from "@/lib/utils";
 
 const BOARDS_KEY = "mgr_boards_v1";
 const ACTIVE_BOARD_KEY = "mgr_active_board_id_v1";
 const THEME_KEY = "mgr_theme_v1";
 
-const VALID_MODES = new Set<BoardMode>(["movie", "game", "custom"]);
-const VALID_RATIOS = new Set<CardAspectRatio>(["2:3", "16:9", "3:4", "1:1"]);
-const VALID_TIER_STYLES = new Set<TierLabelStyle>(
-  TIER_LABEL_STYLES.map((option) => option.id),
-);
+const itemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  coverUrl: z.string().transform((raw, ctx) => {
+    const src = localCoverUrl(raw);
+    if (src) return src;
+    ctx.addIssue({ code: "custom", message: "无效的封面地址" });
+    return z.NEVER;
+  }),
+  subtitle: z.string().optional(),
+  year: z.number().finite().optional(),
+  platform: z.string().optional(),
+  note: z.string().optional(),
+  source: z.enum(["local", "paste", "tmdb", "steam", "rawg", "demo"]).optional(),
+  externalId: z.string().optional(),
+  createdAt: z.string(),
+});
+
+const packageSchema = z.object({
+  schemaVersion: z.literal(1),
+  type: z.enum(["full-board", "template-pack"]),
+  exportedAt: z.string(),
+  board: z.object({
+    id: z.string(),
+    schemaVersion: z.literal(1),
+    title: z.string(),
+    subtitle: z.string().default(""),
+    year: z.number().finite(),
+    mode: z.enum(["movie", "game", "custom"]),
+    aspectRatio: z.enum(["2:3", "16:9", "3:4", "1:1"]).optional(),
+    showTitles: z.boolean().default(true),
+    tierStyle: z.enum(["esports-italic", "cinema-bold", "variety-stroke", "editorial-serif", "emboss-glow"]).default(DEFAULT_TIER_STYLE),
+    tiers: z.array(z.object({
+      id: z.string(),
+      label: z.string(),
+      color: z.string().regex(/^#[0-9a-f]{6}$/i),
+      itemIds: z.array(z.string()),
+    })).min(1),
+    items: z.record(z.string().min(1).refine((id) => id !== "__proto__"), itemSchema),
+    unrankedIds: z.array(z.string()).default([]),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  }),
+});
 
 export interface StudioState {
   boards: RankBoard[];
@@ -82,10 +115,6 @@ export function saveTheme(theme: ThemeMode): void {
   }
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /**
  * 解析并防御性校验导入的 JSON 文件（支持 full-board 或 template-pack），
  * 重新生成榜单 ID 避免覆盖当前已有年度榜单。
@@ -101,135 +130,49 @@ export function parseImportedPackage(rawText: string): {
     throw new Error("JSON 格式无法解析，请确认文件内容完整。");
   }
 
-  if (!isObject(parsed)) {
-    throw new Error("导入内容不是有效的对象结构。");
+  const result = packageSchema.safeParse(parsed);
+  if (!result.success) {
+    const field = result.error.issues[0].path.join(".").slice(0, 100);
+    throw new Error(`无效的 v1 榜单文件，请检查 ${field || "JSON 结构"}。`);
   }
-
-  if (parsed.schemaVersion !== 1 || !isObject(parsed.board)) {
-    throw new Error("不支持的模板格式或 schemaVersion（当前仅支持 v1）。");
-  }
-
-  const packageType: TemplatePackageType =
-    parsed.type === "template-pack" ? "template-pack" : "full-board";
-  const rawBoard = parsed.board;
-
-  if (!Array.isArray(rawBoard.tiers) || rawBoard.tiers.length === 0) {
-    throw new Error("榜单缺少有效的档位（tiers）数据。");
-  }
-  if (!isObject(rawBoard.items)) {
-    throw new Error("榜单缺少有效的作品（items）数据。");
-  }
-
-  const mode: BoardMode =
-    typeof rawBoard.mode === "string" && VALID_MODES.has(rawBoard.mode as BoardMode)
-      ? (rawBoard.mode as BoardMode)
-      : "movie";
-  const aspectRatio: CardAspectRatio =
-    typeof rawBoard.aspectRatio === "string" &&
-    VALID_RATIOS.has(rawBoard.aspectRatio as CardAspectRatio)
-      ? (rawBoard.aspectRatio as CardAspectRatio)
-      : mode === "game"
-        ? "16:9"
-        : mode === "custom"
-          ? "1:1"
-          : "2:3";
-
-  const idMap = new Map<string, string>();
-  const items: Record<string, RankItem> = {};
+  const { type: packageType, board: raw } = result.data;
   const now = new Date().toISOString();
-
-  for (const [oldId, rawItem] of Object.entries(rawBoard.items)) {
-    if (!isObject(rawItem) || typeof rawItem.coverUrl !== "string") continue;
-    const newId = createId("item");
-    idMap.set(oldId, newId);
-    items[newId] = {
-      id: newId,
-      title: typeof rawItem.title === "string" ? rawItem.title : "未命名作品",
-      coverUrl: rawItem.coverUrl,
-      subtitle: typeof rawItem.subtitle === "string" ? rawItem.subtitle : undefined,
-      year: typeof rawItem.year === "number" ? rawItem.year : undefined,
-      platform: typeof rawItem.platform === "string" ? rawItem.platform : undefined,
-      note: typeof rawItem.note === "string" ? rawItem.note : undefined,
-      source:
-        typeof rawItem.source === "string"
-          ? (rawItem.source as RankItem["source"])
-          : "local",
-      externalId:
-        typeof rawItem.externalId === "string" ? rawItem.externalId : undefined,
-      createdAt: typeof rawItem.createdAt === "string" ? rawItem.createdAt : now,
-    };
+  const items: Record<string, RankItem> = {};
+  const remaining = new Map<string, string>();
+  for (const [oldId, item] of Object.entries(raw.items)) {
+    const id = createId("item");
+    remaining.set(oldId, id);
+    items[id] = { ...item, id };
   }
 
-  const usedItemIds = new Set<string>();
-  const tiers = rawBoard.tiers.map((rawTier, idx) => {
-    const t = isObject(rawTier) ? rawTier : {};
-    const mappedIds: string[] = [];
-    if (packageType !== "template-pack" && Array.isArray(t.itemIds)) {
-      for (const oldId of t.itemIds) {
-        if (typeof oldId !== "string") continue;
-        const nextId = idMap.get(oldId);
-        if (nextId && !usedItemIds.has(nextId)) {
-          usedItemIds.add(nextId);
-          mappedIds.push(nextId);
-        }
+  // 只分配一次，忽略悬空和重复引用，未引用的作品也会回到待排池。
+  function take(ids: string[]) {
+    const mapped: string[] = [];
+    for (const oldId of ids) {
+      const id = remaining.get(oldId);
+      if (id) {
+        remaining.delete(oldId);
+        mapped.push(id);
       }
     }
-    return {
-      id: createId("tier"),
-      label: typeof t.label === "string" && t.label.trim() ? t.label : `档位 ${idx + 1}`,
-      color: typeof t.color === "string" && /^#[0-9a-fA-F]{6}$/.test(t.color) ? t.color : "#64748B",
-      itemIds: mappedIds,
-    };
-  });
-
-  const unrankedIds: string[] = [];
-  if (Array.isArray(rawBoard.unrankedIds)) {
-    for (const oldId of rawBoard.unrankedIds) {
-      if (typeof oldId !== "string") continue;
-      const nextId = idMap.get(oldId);
-      if (nextId && !usedItemIds.has(nextId)) {
-        usedItemIds.add(nextId);
-        unrankedIds.push(nextId);
-      }
-    }
+    return mapped;
   }
-  // 兜底：template-pack 或遗漏的作品全部放入待排池，不丢任何作品
-  for (const nextId of Object.keys(items)) {
-    if (!usedItemIds.has(nextId)) {
-      usedItemIds.add(nextId);
-      unrankedIds.push(nextId);
-    }
-  }
-
-  const year =
-    typeof rawBoard.year === "number" && Number.isFinite(rawBoard.year)
-      ? rawBoard.year
-      : new Date().getFullYear();
-
+  const tiers = raw.tiers.map((tier, index) => ({
+    ...tier,
+    id: createId("tier"),
+    label: tier.label.trim() || `档位 ${index + 1}`,
+    itemIds: packageType === "template-pack" ? [] : take(tier.itemIds),
+  }));
   const board: RankBoard = {
+    ...raw,
     id: createId("board"),
-    schemaVersion: 1,
-    title:
-      typeof rawBoard.title === "string" && rawBoard.title.trim()
-        ? rawBoard.title
-        : `${year} 导入榜单`,
-    subtitle: typeof rawBoard.subtitle === "string" ? rawBoard.subtitle : "",
-    year,
-    mode,
-    aspectRatio,
-    showTitles: typeof rawBoard.showTitles === "boolean" ? rawBoard.showTitles : true,
-    tierStyle:
-      typeof rawBoard.tierStyle === "string" &&
-      VALID_TIER_STYLES.has(rawBoard.tierStyle as TierLabelStyle)
-        ? (rawBoard.tierStyle as TierLabelStyle)
-        : DEFAULT_TIER_STYLE,
+    aspectRatio: raw.aspectRatio ?? MODE_PRESETS[raw.mode].defaultAspectRatio,
     tiers,
-    unrankedIds,
     items,
+    unrankedIds: [...take(raw.unrankedIds), ...remaining.values()],
     createdAt: now,
     updatedAt: now,
   };
-
   return { board, packageType };
 }
 

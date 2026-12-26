@@ -18,7 +18,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { CheckCircle2, Info, Plus, Type } from "lucide-react";
+import { CheckCircle2, Info, Plus, Redo2, Type, Undo2 } from "lucide-react";
 import type {
   BoardMode,
   CardAspectRatio,
@@ -55,6 +55,8 @@ import {
 } from "@/lib/storage";
 import { exportBoardToPng } from "@/lib/export-image";
 import { cn, createId } from "@/lib/utils";
+import { useBoardHistory } from "./useBoardHistory";
+import { SearchModal } from "./SearchModal";
 import { TopToolbar } from "@/components/TopToolbar";
 import { TierRowCard } from "@/components/TierRowCard";
 import { UnrankedPool } from "@/components/UnrankedPool";
@@ -102,6 +104,23 @@ function setContainerItems(
   };
 }
 
+function moveCard(board: RankBoard, id: string, target: string): RankBoard {
+  const from = findContainerOfItem(board, id);
+  const to = findContainerOfItem(board, target);
+  if (!from || !to || id === target) return board;
+  const source = getContainerItems(board, from);
+  const dest = getContainerItems(board, to);
+  const index = dest.indexOf(target);
+  if (from === to) {
+    if (index < 0) return board;
+    return setContainerItems(board, from, arrayMove(source, source.indexOf(id), index));
+  }
+  const next = [...dest];
+  next.splice(index < 0 ? dest.length : index, 0, id);
+  const removed = setContainerItems(board, from, source.filter((item) => item !== id));
+  return setContainerItems(removed, to, next);
+}
+
 /** 指针优先 -> 矩形相交 -> 最近角点，保证空档位和换行卡片都能稳稳命中 */
 const studioCollisionDetection: CollisionDetection = (args) => {
   const pointerCollisions = pointerWithin(args);
@@ -117,8 +136,10 @@ const studioCollisionDetection: CollisionDetection = (args) => {
 
 export function RankStudio() {
   const [hydrated, setHydrated] = useState(false);
-  const [boards, setBoards] = useState<RankBoard[]>([]);
   const [activeBoardId, setActiveBoardId] = useState<string>("");
+  const { boards, setBoards, updateActiveBoard, step, canUndo, canRedo } = useBoardHistory(activeBoardId);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [dragTarget, setDragTarget] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("dark");
 
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -164,7 +185,7 @@ export function RankStudio() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setBoards]);
 
   // 同步深浅色主题到 <html> class 与 localStorage
   useEffect(() => {
@@ -182,19 +203,25 @@ export function RankStudio() {
     return () => clearTimeout(timer);
   }, [boards, activeBoardId, hydrated]);
 
-  const activeBoard = useMemo(
-    () => boards.find((b) => b.id === activeBoardId) ?? boards[0] ?? null,
-    [boards, activeBoardId],
-  );
+  const savedBoard = boards.find((b) => b.id === activeBoardId) ?? boards[0];
+  const activeBoard = useMemo(() => savedBoard && activeDragId && dragTarget
+    ? moveCard(savedBoard, activeDragId, dragTarget)
+    : savedBoard, [savedBoard, activeDragId, dragTarget]);
 
-  const updateActiveBoard = useCallback(
-    (updater: (board: RankBoard) => RankBoard) => {
-      setBoards((prev) =>
-        prev.map((b) => (b.id === activeBoardId ? updater(b) : b)),
-      );
-    },
-    [activeBoardId],
-  );
+  useEffect(() => {
+    if (boardManagerOpen || editingItemId || searchOpen || activeDragId || isExporting) return;
+    function handleKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || e.defaultPrevented) return;
+      if (e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.closest("input,textarea,select"))) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      e.preventDefault();
+      step(key === "y" || e.shiftKey ? "future" : "past");
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [step, boardManagerOpen, editingItemId, searchOpen, activeDragId, isExporting]);
 
   // 批量导入图片到待排池
   const handleUploadFiles = useCallback(
@@ -257,6 +284,7 @@ export function RankStudio() {
         item.type.startsWith("image/"),
       );
       if (!imageItem) return;
+      setSearchOpen(false);
 
       const file = imageItem.getAsFile();
       if (!file) return;
@@ -307,91 +335,29 @@ export function RankStudio() {
     setActiveDragId(String(event.active.id));
   }, []);
 
-  const handleDragOver = useCallback(
-    (event: DragOverEvent) => {
-      const { active, over } = event;
-      if (!over) return;
+  // 跨容器只预览，松手才提交一次。取消拖拽不会触发历史或持久化。
+  const handleDragOver = (event: DragOverEvent) => {
+    if (!event.over || !activeBoard) return;
+    const id = String(event.active.id);
+    const over = String(event.over.id);
+    if (findContainerOfItem(activeBoard, id) !== findContainerOfItem(activeBoard, over)) {
+      setDragTarget(findContainerOfItem(savedBoard, id) === findContainerOfItem(savedBoard, over) ? null : over);
+    }
+  };
 
-      const activeId = String(active.id);
-      const overId = String(over.id);
-      if (activeId === overId) return;
+  const cancelDrag = () => {
+    setActiveDragId(null);
+    setDragTarget(null);
+  };
 
-      updateActiveBoard((board) => {
-        const activeContainer = findContainerOfItem(board, activeId);
-        const overContainer = findContainerOfItem(board, overId);
-        if (!activeContainer || !overContainer || activeContainer === overContainer) {
-          return board;
-        }
-
-        const sourceItems = getContainerItems(board, activeContainer);
-        const targetItems = getContainerItems(board, overContainer);
-
-        const nextSource = sourceItems.filter((id) => id !== activeId);
-        const isOverContainer =
-          overId === "unranked" || board.tiers.some((t) => t.id === overId);
-
-        let insertIndex: number;
-        if (isOverContainer) {
-          insertIndex = targetItems.length;
-        } else {
-          const overIndex = targetItems.indexOf(overId);
-          insertIndex = overIndex >= 0 ? overIndex : targetItems.length;
-        }
-
-        const nextTarget = targetItems.filter((id) => id !== activeId);
-        nextTarget.splice(insertIndex, 0, activeId);
-
-        const afterRemove = setContainerItems(board, activeContainer, nextSource);
-        return setContainerItems(afterRemove, overContainer, nextTarget);
-      });
-    },
-    [updateActiveBoard],
-  );
-
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      const { active, over } = event;
-      setActiveDragId(null);
-      if (!over) return;
-
-      const activeId = String(active.id);
-      const overId = String(over.id);
-      if (activeId === overId) return;
-
-      updateActiveBoard((board) => {
-        const activeContainer = findContainerOfItem(board, activeId);
-        const overContainer = findContainerOfItem(board, overId);
-        if (!activeContainer || !overContainer) return board;
-
-        if (activeContainer === overContainer) {
-          const items = getContainerItems(board, activeContainer);
-          const oldIndex = items.indexOf(activeId);
-          const newIndex = items.indexOf(overId);
-          if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) {
-            return board;
-          }
-          return setContainerItems(
-            board,
-            activeContainer,
-            arrayMove(items, oldIndex, newIndex),
-          );
-        }
-
-        const sourceItems = getContainerItems(board, activeContainer).filter(
-          (id) => id !== activeId,
-        );
-        const targetItems = getContainerItems(board, overContainer).filter(
-          (id) => id !== activeId,
-        );
-        const overIndex = targetItems.indexOf(overId);
-        targetItems.splice(overIndex >= 0 ? overIndex : targetItems.length, 0, activeId);
-
-        const afterRemove = setContainerItems(board, activeContainer, sourceItems);
-        return setContainerItems(afterRemove, overContainer, targetItems);
-      });
-    },
-    [updateActiveBoard],
-  );
+  const handleDragEnd = (event: DragEndEvent) => {
+    cancelDrag();
+    if (!event.over) return;
+    const id = String(event.active.id);
+    const over = String(event.over.id);
+    const target = over === id ? dragTarget : over;
+    if (target) updateActiveBoard((board) => moveCard(board, id, target));
+  };
 
   // 档位操作
   const handleUpdateTier = useCallback(
@@ -543,6 +509,16 @@ export function RankStudio() {
     [showToast, updateActiveBoard],
   );
 
+  const handleAddSearchResult = (item: RankItem) => {
+    updateActiveBoard((board) => ({
+      ...board,
+      items: { ...board.items, [item.id]: item },
+      unrankedIds: [...board.unrankedIds, item.id],
+      updatedAt: new Date().toISOString(),
+    }));
+    showToast(`已将「${item.title}」加入待排池`);
+  };
+
   const handleCreateManualCard = useCallback(
     (title: string) => {
       if (!activeBoard) return;
@@ -614,7 +590,7 @@ export function RankStudio() {
       setActiveBoardId(created.id);
       showToast(`已创建「${created.title}」`);
     },
-    [showToast],
+    [setBoards, showToast],
   );
 
   const handleDuplicateBoard = useCallback(
@@ -630,22 +606,18 @@ export function RankStudio() {
       setActiveBoardId(cloned.id);
       showToast("已复制榜单副本");
     },
-    [boards, showToast],
+    [boards, setBoards, showToast],
   );
 
   const handleDeleteBoard = useCallback(
     (boardId: string) => {
-      setBoards((prev) => {
-        if (prev.length <= 1) return prev;
-        const next = prev.filter((b) => b.id !== boardId);
-        if (activeBoardId === boardId) {
-          setActiveBoardId(next[0].id);
-        }
-        return next;
-      });
+      if (boards.length <= 1) return;
+      const next = boards.filter((b) => b.id !== boardId);
+      if (activeBoardId === boardId) setActiveBoardId(next[0].id);
+      setBoards((prev) => prev.filter((b) => b.id !== boardId));
       showToast("已删除榜单", "info");
     },
-    [activeBoardId, showToast],
+    [activeBoardId, boards, setBoards, showToast],
   );
 
   // 导出 PNG / JSON 与导入 JSON
@@ -697,7 +669,7 @@ export function RankStudio() {
         showToast(message, "error");
       }
     },
-    [showToast],
+    [setBoards, showToast],
   );
 
   if (!hydrated || !activeBoard) {
@@ -737,7 +709,7 @@ export function RankStudio() {
         isExporting={isExporting}
         onOpenBoardManager={() => setBoardManagerOpen(true)}
         onChangeAspectRatio={(ratio: CardAspectRatio) =>
-          updateActiveBoard((b) => ({
+          updateActiveBoard((b) => b.aspectRatio === ratio ? b : ({
             ...b,
             aspectRatio: ratio,
             updatedAt: new Date().toISOString(),
@@ -765,7 +737,7 @@ export function RankStudio() {
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
-          onDragCancel={() => setActiveDragId(null)}
+          onDragCancel={cancelDrag}
         >
           {/* 档位艺术字风格实时预览条（导出时自动隐藏） */}
           <div
@@ -784,7 +756,7 @@ export function RankStudio() {
                     key={opt.id}
                     type="button"
                     onClick={() =>
-                      updateActiveBoard((b) => ({
+                      updateActiveBoard((b) => b.tierStyle === opt.id ? b : ({
                         ...b,
                         tierStyle: opt.id,
                         updatedAt: new Date().toISOString(),
@@ -802,9 +774,19 @@ export function RankStudio() {
                 );
               })}
             </div>
-            <p className="hidden text-[11px] text-muted xl:block">
-              {currentTierStyleOption.description}
-            </p>
+            <div className="flex items-center gap-1">
+              <p className="mr-2 hidden text-[11px] text-muted xl:block">
+                {currentTierStyleOption.description}
+              </p>
+              <button type="button" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled={!canUndo || !!activeDragId}
+                className="rounded-lg p-1.5 enabled:hover:bg-surface-elevated disabled:opacity-30" onClick={() => step("past")}>
+                <Undo2 size={16} />
+              </button>
+              <button type="button" title="重做 (Ctrl+Y)" aria-label="重做" disabled={!canRedo || !!activeDragId}
+                className="rounded-lg p-1.5 enabled:hover:bg-surface-elevated disabled:opacity-30" onClick={() => step("future")}>
+                <Redo2 size={16} />
+              </button>
+            </div>
           </div>
 
           {/* 可导出的净版榜单主体 */}
@@ -820,19 +802,18 @@ export function RankStudio() {
                     <input
                       type="text"
                       autoFocus
-                      value={activeBoard.title}
-                      onChange={(e) =>
-                        updateActiveBoard((b) => ({
-                          ...b,
-                          title: e.target.value,
-                          updatedAt: new Date().toISOString(),
-                        }))
-                      }
-                      onBlur={() => setEditingTitle(false)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === "Escape") {
-                          setEditingTitle(false);
+                      defaultValue={activeBoard.title}
+                      onBlur={(e) => {
+                        const value = e.currentTarget.value;
+                        if (value !== activeBoard.title) {
+                          updateActiveBoard((b) => ({ ...b, title: value, updatedAt: new Date().toISOString() }));
                         }
+                        setEditingTitle(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === "Escape") e.currentTarget.value = activeBoard.title;
+                        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
                       }}
                       className="w-full rounded-lg border border-amber-400/70 bg-surface-elevated px-2.5 py-1 text-2xl font-bold tracking-tight text-foreground outline-none sm:text-3xl"
                     />
@@ -850,19 +831,18 @@ export function RankStudio() {
                     <input
                       type="text"
                       autoFocus
-                      value={activeBoard.subtitle}
-                      onChange={(e) =>
-                        updateActiveBoard((b) => ({
-                          ...b,
-                          subtitle: e.target.value,
-                          updatedAt: new Date().toISOString(),
-                        }))
-                      }
-                      onBlur={() => setEditingSubtitle(false)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === "Escape") {
-                          setEditingSubtitle(false);
+                      defaultValue={activeBoard.subtitle}
+                      onBlur={(e) => {
+                        const value = e.currentTarget.value;
+                        if (value !== activeBoard.subtitle) {
+                          updateActiveBoard((b) => ({ ...b, subtitle: value, updatedAt: new Date().toISOString() }));
                         }
+                        setEditingSubtitle(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === "Escape") e.currentTarget.value = activeBoard.subtitle;
+                        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
                       }}
                       className="mt-1.5 w-full rounded-md border border-amber-400/70 bg-surface-elevated px-2 py-0.5 text-sm text-muted outline-none"
                     />
@@ -939,6 +919,7 @@ export function RankStudio() {
             items={unrankedItems}
             aspectRatio={activeBoard.aspectRatio}
             showTitle={activeBoard.showTitles}
+            onSearch={() => setSearchOpen(true)}
             onUploadFiles={(files) => void handleUploadFiles(files)}
             onCreateManualCard={handleCreateManualCard}
             onLoadDemoCards={handleLoadDemoCards}
@@ -972,7 +953,19 @@ export function RankStudio() {
         onDeleteBoard={handleDeleteBoard}
       />
 
+      {searchOpen && (
+        <SearchModal
+          mode={activeBoard.mode}
+          aspectRatio={activeBoard.aspectRatio}
+          onClose={() => setSearchOpen(false)}
+          onAdd={handleAddSearchResult}
+          onUpload={(files) => void handleUploadFiles(files)}
+        />
+      )}
+
       <ItemEditModal
+        key={editingItemId}
+        aspectRatio={activeBoard.aspectRatio}
         item={editingItem}
         tiers={activeBoard.tiers}
         currentContainerId={editingContainerId}

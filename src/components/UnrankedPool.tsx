@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
-import { ImagePlus, Plus, Sparkles, Trash2, UploadCloud } from "lucide-react";
+import { ImagePlus, Plus, Search, Sparkles, Trash2, UploadCloud } from "lucide-react";
 import type { CardAspectRatio, RankItem } from "@/types/rank";
 import { cn } from "@/lib/utils";
 import { SortableWorkCard } from "@/components/WorkCard";
@@ -12,6 +12,7 @@ interface UnrankedPoolProps {
   items: RankItem[];
   aspectRatio: CardAspectRatio;
   showTitle: boolean;
+  onSearch: () => void;
   onUploadFiles: (files: FileList | File[]) => void;
   onCreateManualCard: (title: string) => void;
   onLoadDemoCards: () => void;
@@ -25,6 +26,7 @@ export function UnrankedPool({
   items,
   aspectRatio,
   showTitle,
+  onSearch,
   onUploadFiles,
   onCreateManualCard,
   onLoadDemoCards,
@@ -116,6 +118,15 @@ export function UnrankedPool({
               }
             }}
           />
+
+          <button
+            type="button"
+            onClick={onSearch}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium hover:bg-border/60"
+          >
+            <Search className="h-3.5 w-3.5" />
+            在线搜索
+          </button>
 
           <button
             type="button"

@@ -1,0 +1,104 @@
+import { expect, test } from "@playwright/test";
+import { GET as searchMovie } from "../src/app/api/search/movie/route";
+import { IncomingMessage } from "node:http";
+import { Socket } from "node:net";
+import { imageResponse, isPublicAddress } from "../src/lib/server/image-proxy";
+import { proxyUrl } from "../src/lib/cover-url";
+import type { SearchResponse } from "../src/types/search";
+
+test("代理只接受白名单 HTTPS 地址，拒绝自定义端口、凭据和本地地址", async ({ request }) => {
+  for (const url of [
+    "http://image.tmdb.org/a", "https://image.tmdb.org.example.com/a",
+    "https://user@image.tmdb.org/a", "https://image.tmdb.org:444/a",
+    "https://127.0.0.1/a", "https://[::1]/a", "file:///a",
+  ]) {
+    expect((await request.get(proxyUrl(url))).status()).toBe(400);
+  }
+  for (const ip of [
+    "127.0.0.1", "10.1.1.1", "172.16.0.1", "192.168.1.1", "169.254.1.1",
+    "0.0.0.0", "100.64.0.1", "::1", "::ffff:127.0.0.1", "fc00::1", "fe80::1",
+  ]) expect(isPublicAddress(ip), ip).toBe(false);
+  expect(isPublicAddress("1.1.1.1")).toBe(true);
+  expect(isPublicAddress("2606:4700:4700::1111")).toBe(true);
+});
+
+test("拒绝重定向、非图片和超限响应，分块流也受限", async () => {
+  function image(type = "image/jpeg", status = 200, size?: string) {
+    const upstream = new IncomingMessage(new Socket());
+    upstream.statusCode = status;
+    upstream.headers = { "content-type": type, "content-length": size };
+    return upstream;
+  }
+  expect((await imageResponse(image("image/jpeg", 302))).status).toBe(502);
+  expect((await imageResponse(image("text/html"))).status).toBe(415);
+  expect((await imageResponse(image("image/svg+xml"))).status).toBe(415);
+  expect((await imageResponse(image("image/png", 200, "4194305"))).status).toBe(413);
+  const stream = image();
+  stream.push(Buffer.alloc(4194304));
+  stream.push(Buffer.alloc(1));
+  stream.push(null);
+  expect((await imageResponse(stream)).status).toBe(413);
+});
+
+test("空搜索和未配置 TMDB 返回结构化中文提示", async ({ request }) => {
+  expect((await request.get("/api/search/game?q=%20")).status()).toBe(400);
+  const res = await request.get("/api/search/movie?q=电影");
+  expect(res.status()).toBe(503);
+  expect(await res.json()).toMatchObject({
+    code: "TMDB_NOT_CONFIGURED", results: [], message: expect.stringContaining("本地上传"),
+  });
+});
+
+test("TMDB 中文参数、封面和年份映射，错误响应不含密钥", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.TMDB_API_KEY;
+  const key = crypto.randomUUID();
+  const req = new Request("http://localhost/api/search/movie?q=测试影片");
+  try {
+    process.env.TMDB_API_KEY = key;
+    let upstream: URL | undefined;
+    globalThis.fetch = async (input) => {
+      upstream = new URL(String(input));
+      return Response.json({ results: [
+        { id: 123, title: "测试影片", original_title: "Test", release_date: "2023-05-01",
+          poster_path: "/cover.jpg", backdrop_path: "/back.jpg" },
+        { id: 124, title: "无图", poster_path: null },
+      ] });
+    };
+    const response = await searchMovie(req);
+    expect(upstream?.hostname).toBe("api.themoviedb.org");
+    expect(upstream?.searchParams.get("language")).toBe("zh-CN");
+    expect(upstream?.searchParams.get("query")).toBe("测试影片");
+    expect(upstream?.searchParams.get("api_key")).toBe(key);
+    expect(await response.json()).toEqual({ results: [{
+      title: "测试影片", source: "tmdb", subtitle: "Test", year: 2023, externalId: "123",
+      portrait: ["https://image.tmdb.org/t/p/w780/cover.jpg"],
+      landscape: ["https://image.tmdb.org/t/p/w1280/back.jpg"],
+    }] });
+    globalThis.fetch = async () => { throw new Error(key); };
+    const error = await searchMovie(req);
+    expect(error.status).toBe(502);
+    expect(await error.text()).not.toContain(key);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.TMDB_API_KEY;
+    else process.env.TMDB_API_KEY = originalKey;
+  }
+});
+
+if (process.env.TEST_LIVE_STEAM === "1") {
+  test("Steam 实网中文搜索与横竖封面代理", async ({ request }) => {
+    test.setTimeout(45000);
+    const res = await request.get("/api/search/game?q=黑神话");
+    const data: SearchResponse = await res.json();
+    expect(res.status(), data.message).toBe(200);
+    const game = data.results.find((item) => item.externalId === "2358720")!;
+    expect(game.title).toContain("黑神话");
+    for (const url of [game.landscape[0], game.portrait[0]]) {
+      const response = await request.get(proxyUrl(url));
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-type"]).toBe("image/jpeg");
+      expect((await response.body()).length).toBeGreaterThan(10000);
+    }
+  });
+}

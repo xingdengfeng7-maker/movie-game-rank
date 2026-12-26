@@ -51,7 +51,7 @@ export interface RankBoard {
   mode: BoardMode;
   aspectRatio: CardAspectRatio;
   showTitles: boolean;
-  /** 档位标签艺术字风格（可选，向后兼容旧备份，默认 cinema-bold） */
+  /** 档位标签艺术字风格（可选，向后兼容旧备份，默认 esports-italic） */
   tierStyle?: TierLabelStyle;
   tiers: TierRow[];
   unrankedIds: string[];

@@ -23,7 +23,7 @@ export async function exportBoardToPng(
 ): Promise<string> {
   const backgroundColor = theme === "dark" ? "#0F1115" : "#F6F7F9";
   const dataUrl = await toPng(element, {
-    cacheBust: true,
+    includeQueryParams: true,
     pixelRatio: 2,
     backgroundColor,
     filter: (node) => {

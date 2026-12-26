@@ -23,7 +23,7 @@
 | --- | --- | --- | --- |
 | Stage 1 | Antigravity | 项目骨架、核心类型契约、预设工厂、`AGENTS.md`、MIT 许可与 GitHub 建仓推送 | 已完成 |
 | Stage 2 | Antigravity | 完整 UI 视觉定调（暗色画廊/浅色极简）、双模式切换、`@dnd-kit` 拖拽排序、档位自定义、多年度榜单栏、本地批量传图与 `Ctrl+V` 粘贴、IndexedDB 持久化与 JSON 导入导出、2x 高清 PNG 导出、实机浏览器视觉验收 | 已完成 |
-| Stage 3 | Codex | 服务端 API（`/api/search/game` Steam 免 Key、`/api/search/movie` TMDB 可选降级、`/api/image-proxy` 严格白名单防 SSRF）、Zod JSON 校验、客户端裁图（`react-easy-crop`）、撤销/重做、Playwright E2E 测试 | 待开始 |
+| Stage 3 | Codex | 服务端 API（`/api/search/game` Steam 免 Key、`/api/search/movie` TMDB 可选降级、`/api/image-proxy` 严格白名单防 SSRF）、Zod JSON 校验、客户端裁图（`react-easy-crop`）、撤销/重做、Playwright E2E 测试 | 已完成 |
 | Stage 4 | Antigravity | 统一搜索/裁剪/归档抽屉视觉质感、最终浏览器体验验收、Vercel 免费部署与 `README.md` 实拍截图 | 待开始 |
 
 ---
@@ -55,7 +55,7 @@ src/
 │   ├── presets.ts          # 默认“从夯到拉”五档、10 色色板、模式预设、createBoard 与 buildTemplatePackage
 │   ├── demo-data.ts        # 纯本地 Base64 SVG 海报/头图生成器与电影/游戏初始示例
 │   ├── image.ts            # 上传/粘贴图片 Canvas 压缩（WebP/JPEG）与标题提取
-│   ├── storage.ts          # idb-keyval IndexedDB 持久化、主题存取与 JSON 导入防御校验（Stage 3 可升级 Zod）
+│   ├── storage.ts          # idb-keyval IndexedDB 持久化、主题存取与 JSON 导入防御校验（Zod）
 │   ├── export-image.ts     # html-to-image 2x 净版 PNG 导出（自动跳过 data-export-ignore="true"）
 │   └── utils.ts            # cn()、createId()、getContrastTextColor() 与 UTF-8 安全 svgToBase64DataUrl()
 └── types/

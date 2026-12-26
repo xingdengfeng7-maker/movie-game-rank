@@ -5,6 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { MessageSquareText, Pencil, Undo2, X } from "lucide-react";
 import type { CardAspectRatio, RankItem } from "@/types/rank";
+import { displayCoverUrl } from "@/lib/cover-url";
 import { cn } from "@/lib/utils";
 
 const ASPECT_CLASS_MAP: Record<CardAspectRatio, string> = {
@@ -51,7 +52,7 @@ export function WorkCardBody({
       {/* 使用原生 img 并关闭默认拖拽，由 @dnd-kit 统一接管，保障 html-to-image 导图清晰 */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={item.coverUrl}
+        src={displayCoverUrl(item.coverUrl)}
         alt={item.title}
         draggable={false}
         crossOrigin="anonymous"

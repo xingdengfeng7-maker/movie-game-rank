@@ -29,6 +29,7 @@ export async function compressImageFileToDataUrl(
   file: File | Blob,
   maxSize = 640,
   quality = 0.85,
+  strict = false,
 ): Promise<string> {
   const rawUrl = await readBlobAsDataUrl(file);
   // SVG 文件直接保留矢量，避免栅格化模糊
@@ -40,7 +41,7 @@ export async function compressImageFileToDataUrl(
     const img = await loadImage(rawUrl);
     const { naturalWidth, naturalHeight } = img;
     if (!naturalWidth || !naturalHeight) {
-      return rawUrl;
+      throw new Error("图片尺寸无效");
     }
 
     const scale = Math.min(1, maxSize / Math.max(naturalWidth, naturalHeight));
@@ -52,7 +53,7 @@ export async function compressImageFileToDataUrl(
     canvas.height = targetH;
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      return rawUrl;
+      throw new Error("无法压缩封面");
     }
 
     ctx.drawImage(img, 0, 0, targetW, targetH);
@@ -60,8 +61,26 @@ export async function compressImageFileToDataUrl(
     if (webp.startsWith("data:image/webp")) {
       return webp;
     }
-    return canvas.toDataURL("image/jpeg", quality);
-  } catch {
+    const jpeg = canvas.toDataURL("image/jpeg", quality);
+    if (!jpeg.startsWith("data:image/jpeg")) throw new Error("无法编码封面");
+    return jpeg;
+  } catch (error) {
+    if (strict) throw error;
     return rawUrl;
   }
+}
+
+export async function cropCover(
+  src: string,
+  area: { x: number; y: number; width: number; height: number },
+): Promise<string> {
+  const image = await loadImage(src);
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 1280 / Math.max(area.width, area.height));
+  canvas.width = Math.max(1, Math.round(area.width * scale));
+  canvas.height = Math.max(1, Math.round(area.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("无法裁剪封面");
+  ctx.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/webp", 0.92);
 }
