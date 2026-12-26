@@ -62,7 +62,17 @@ import {
   savePoolPrefs,
   saveTheme,
 } from "@/lib/storage";
-import { exportBoardToPng } from "@/lib/export-image";
+import {
+  DEFAULT_EXPORT_CONFIG,
+  type ExportConfig,
+} from "@/types/export";
+import { exportBoardToPng, exportConfiguredBoardToPng } from "@/lib/export-image";
+import {
+  isDefaultExportConfig,
+  loadExportPrefs,
+  resetExportPrefs,
+  saveExportPrefs,
+} from "@/lib/export-prefs";
 import { cn, createId } from "@/lib/utils";
 import { useStudioPersistence } from "./useStudioPersistence";
 import { searchKey, SearchModal } from "./SearchModal";
@@ -72,6 +82,7 @@ import { UnrankedPool } from "@/components/UnrankedPool";
 import { BoardManagerModal } from "@/components/BoardManagerModal";
 import { ItemEditModal } from "@/components/ItemEditModal";
 import { TemplateExportModal } from "@/components/TemplateExportModal";
+import { ExportPreviewModal } from "@/components/ExportPreviewModal";
 import { AppearancePanel } from "@/components/AppearancePanel";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { WorkCardBody } from "@/components/WorkCard";
@@ -162,8 +173,12 @@ export function RankStudio() {
   const [mobileAppearanceOpen, setMobileAppearanceOpen] = useState(false);
 
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const [dragFromDock, setDragFromDock] = useState(false);
   const [boardManagerOpen, setBoardManagerOpen] = useState(false);
   const [templateExportOpen, setTemplateExportOpen] = useState(false);
+  const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
+  const [exportConfig, setExportConfig] = useState<ExportConfig>(DEFAULT_EXPORT_CONFIG);
+  const [exportError, setExportError] = useState("");
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [editingSubtitle, setEditingSubtitle] = useState(false);
@@ -193,6 +208,17 @@ export function RankStudio() {
     const poolPrefs = loadPoolPrefs();
     setPoolPinned(poolPrefs.pinned);
     setPoolCollapsed(poolPrefs.collapsed);
+    setExportConfig(loadExportPrefs());
+
+    const mq = window.matchMedia("(min-width: 768px)");
+    const onMqChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setMobilePoolOpen(false);
+        setMobileAppearanceOpen(false);
+      }
+    };
+    mq.addEventListener("change", onMqChange);
+    return () => mq.removeEventListener("change", onMqChange);
   }, []);
 
   // 同步深浅色主题
@@ -239,6 +265,7 @@ export function RankStudio() {
     if (
       boardManagerOpen ||
       templateExportOpen ||
+      exportPreviewOpen ||
       editingItemId ||
       searchOpen ||
       activeDragId ||
@@ -268,6 +295,7 @@ export function RankStudio() {
     step,
     boardManagerOpen,
     templateExportOpen,
+    exportPreviewOpen,
     editingItemId,
     searchOpen,
     activeDragId,
@@ -387,6 +415,7 @@ export function RankStudio() {
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
     setActiveDragId(String(event.active.id));
+    setDragFromDock(event.active.data.current?.variant === "pool-dock");
   }, []);
 
   const handleDragOver = (event: DragOverEvent) => {
@@ -405,6 +434,7 @@ export function RankStudio() {
   const cancelDrag = () => {
     setActiveDragId(null);
     setDragTarget(null);
+    setDragFromDock(false);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -712,22 +742,77 @@ export function RankStudio() {
   );
 
   // 导出 PNG / JSON 与导入 JSON
+  const handleChangeExportConfig = useCallback((next: ExportConfig) => {
+    setExportConfig(next);
+    setExportError("");
+    saveExportPrefs(next);
+  }, []);
+
+  const handleResetExportConfig = useCallback(() => {
+    const fresh = resetExportPrefs();
+    setExportConfig(fresh);
+    setExportError("");
+    showToast("已恢复默认导出设置", "info");
+  }, [showToast]);
+
   const handleExportPng = useCallback(async () => {
     if (!exportRef.current || !activeBoard || isExporting) return;
     setIsExporting(true);
+    setExportError("");
     try {
-      const filename = await exportBoardToPng(
-        exportRef.current,
-        activeBoard.title,
-        theme,
+      const useLive =
+        isDefaultExportConfig(exportConfig) &&
+        exportRef.current.getBoundingClientRect().width >= 1100;
+      const result = useLive
+        ? await exportBoardToPng(
+            exportRef.current,
+            activeBoard.title,
+            theme,
+            activeBoard,
+            exportConfig,
+          )
+        : await exportConfiguredBoardToPng(activeBoard, exportConfig, theme);
+      showToast(
+        result.downgraded
+          ? `已导出高清图（${result.width}×${result.height}，已安全调整为 ${result.effectiveScale}x）`
+          : `已导出高清图：${result.width}×${result.height} px`,
       );
-      showToast(`已导出高清长图：${filename}`);
-    } catch {
-      showToast("导出 PNG 失败，请检查是否有跨域图片或减小榜单尺寸重试。", "error");
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "导出 PNG 失败，请检查封面或减小榜单尺寸重试。";
+      showToast(msg, "error");
     } finally {
       setIsExporting(false);
     }
-  }, [activeBoard, isExporting, showToast, theme]);
+  }, [activeBoard, exportConfig, isExporting, showToast, theme]);
+
+  const handleDownloadFromPreview = useCallback(
+    async (config: ExportConfig) => {
+      if (!activeBoard || isExporting) return;
+      setIsExporting(true);
+      setExportError("");
+      try {
+        const result = await exportConfiguredBoardToPng(activeBoard, config, theme);
+        showToast(
+          result.downgraded
+            ? `已导出高清图（${result.width}×${result.height}，已安全调整为 ${result.effectiveScale}x）`
+            : `已导出高清图：${result.width}×${result.height} px`,
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : "导出 PNG 失败，请调整布局或重试。";
+        setExportError(msg);
+        showToast(msg, "error");
+      } finally {
+        setIsExporting(false);
+      }
+    },
+    [activeBoard, isExporting, showToast, theme],
+  );
 
   const handleExportJsonFull = useCallback(() => {
     if (!activeBoard) return;
@@ -851,6 +936,12 @@ export function RankStudio() {
         onRedo={() => step("future")}
         onClearRankedToPool={handleClearRankedToPool}
         onExportPng={() => void handleExportPng()}
+        onOpenExportPreview={() => {
+          setExportError("");
+          setExportPreviewOpen(true);
+        }}
+        onResetExportPrefs={handleResetExportConfig}
+        hasCustomExportPrefs={!isDefaultExportConfig(exportConfig)}
         onExportJsonFull={handleExportJsonFull}
         onExportJsonTemplate={() => setTemplateExportOpen(true)}
         onImportJsonFile={(file) => void handleImportJsonFile(file)}
@@ -1081,7 +1172,7 @@ export function RankStudio() {
               <WorkCardBody
                 item={activeDragItem}
                 aspectRatio={activeBoard.aspectRatio}
-                density={currentDensity}
+                density={dragFromDock ? "compact" : currentDensity}
                 showTitle={activeBoard.showTitles}
                 isOverlay
               />
@@ -1203,6 +1294,22 @@ export function RankStudio() {
         onDeleteBoard={handleDeleteBoard}
       />
 
+      <ExportPreviewModal
+        open={exportPreviewOpen}
+        board={activeBoard}
+        theme={theme}
+        config={exportConfig}
+        isExporting={isExporting}
+        exportError={exportError}
+        onChangeConfig={handleChangeExportConfig}
+        onResetConfig={handleResetExportConfig}
+        onDownload={(cfg) => void handleDownloadFromPreview(cfg)}
+        onClose={() => {
+          setExportPreviewOpen(false);
+          setExportError("");
+        }}
+      />
+
       <TemplateExportModal
         open={templateExportOpen}
         boardTitle={activeBoard.title}
@@ -1238,26 +1345,26 @@ export function RankStudio() {
           role="status"
           data-export-ignore="true"
           className={cn(
-            "fixed right-4 z-50 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md animate-fade-in",
+            "fixed right-4 z-50 flex max-w-[min(calc(100vw-2rem),420px)] items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md animate-fade-in",
             "pointer-events-none bottom-[max(5rem,calc(var(--pool-height,0px)+12px))] md:bottom-[max(1.5rem,calc(var(--pool-height,0px)+12px))]",
             toast.tone === "error"
-              ? "border-red-500/40 bg-red-950/90 text-red-100"
+              ? "border-red-500/40 bg-red-950/95 text-red-100"
               : toast.tone === "info"
                 ? "border-border bg-surface/95 text-foreground"
                 : "border-emerald-500/35 bg-surface/95 text-foreground",
           )}
         >
           {toast.tone === "success" ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
           ) : (
             <Info
               className={cn(
-                "h-4 w-4 shrink-0",
+                "mt-0.5 h-4 w-4 shrink-0",
                 toast.tone === "error" ? "text-red-400" : "text-sky-400",
               )}
             />
           )}
-          <span className="truncate">{toast.text}</span>
+          <span className="line-clamp-2 break-words leading-snug">{toast.text}</span>
         </div>
       ) : null}
     </div>

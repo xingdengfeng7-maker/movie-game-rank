@@ -187,7 +187,7 @@ export function FloatingMenu({
         maxHeight: pos.maxHeight,
       }}
       className={cn(
-        "fixed z-50 overflow-y-auto rounded-xl border border-border bg-surface shadow-2xl shadow-black/35",
+        "fixed z-50 overflow-y-auto rounded-xl border border-border bg-surface shadow-2xl shadow-black/30 animate-menu-in",
         widthClass,
         pos.top === -9999 && "opacity-0 pointer-events-none",
       )}

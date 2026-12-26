@@ -19,6 +19,7 @@ import {
   Plus,
   Redo2,
   RotateCcw,
+  SlidersHorizontal,
   Sun,
   Undo2,
   Upload,
@@ -38,6 +39,7 @@ import {
 import { cn } from "@/lib/utils";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { AppearancePanel } from "@/components/AppearancePanel";
+import { Tooltip } from "@/components/Tooltip";
 
 const RATIOS: CardAspectRatio[] = ["2:3", "3:4", "16:9", "1:1"];
 
@@ -65,6 +67,9 @@ interface TopToolbarProps {
   onRedo: () => void;
   onClearRankedToPool: () => void;
   onExportPng: () => void;
+  onOpenExportPreview: () => void;
+  onResetExportPrefs: () => void;
+  hasCustomExportPrefs: boolean;
   onExportJsonFull: () => void;
   onExportJsonTemplate: () => void;
   onImportJsonFile: (file: File) => void;
@@ -94,6 +99,9 @@ export function TopToolbar({
   onRedo,
   onClearRankedToPool,
   onExportPng,
+  onOpenExportPreview,
+  onResetExportPrefs,
+  hasCustomExportPrefs,
   onExportJsonFull,
   onExportJsonTemplate,
   onImportJsonFile,
@@ -102,10 +110,12 @@ export function TopToolbar({
 }: TopToolbarProps) {
   const [backupOpen, setBackupOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
   const backupBtnRef = useRef<HTMLButtonElement>(null);
   const appearanceBtnRef = useRef<HTMLButtonElement>(null);
+  const exportMenuBtnRef = useRef<HTMLButtonElement>(null);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -222,63 +232,69 @@ export function TopToolbar({
               ))}
             </div>
 
-            <button
-              ref={appearanceBtnRef}
-              type="button"
-              aria-expanded={appearanceOpen}
-              onClick={() => {
-                setBackupOpen(false);
-                setAppearanceOpen((v) => !v);
-              }}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                appearanceOpen
-                  ? "border-foreground/30 bg-surface-elevated text-foreground"
-                  : "border-border bg-surface text-foreground hover:bg-surface-elevated",
-              )}
-            >
-              <Palette className="h-3.5 w-3.5 text-muted" />
-              外观
-            </button>
+            <Tooltip label="外观与艺术字设置">
+              <button
+                ref={appearanceBtnRef}
+                type="button"
+                aria-expanded={appearanceOpen}
+                onClick={() => {
+                  setBackupOpen(false);
+                  setExportMenuOpen(false);
+                  setAppearanceOpen((v) => !v);
+                }}
+                className={cn(
+                  "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors",
+                  appearanceOpen
+                    ? "border-foreground/30 bg-surface-elevated text-foreground"
+                    : "border-border bg-surface text-foreground hover:bg-surface-elevated",
+                )}
+              >
+                <Palette className="h-3.5 w-3.5 text-muted" />
+                外观
+              </button>
+            </Tooltip>
           </div>
 
           {/* 右侧：操作与导出 */}
           <div className="flex shrink-0 items-center gap-1.5">
             {renderSaveIndicator()}
 
-            <button
-              type="button"
-              title="将当前表中已排作品全部退回待排池（支持 Ctrl+Z 撤销）"
-              aria-label="全部退回待排池"
-              disabled={rankedCount === 0 || isDragging}
-              onClick={onClearRankedToPool}
-              className="hidden h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted transition-colors enabled:hover:bg-surface-elevated enabled:hover:text-foreground disabled:opacity-35 md:inline-flex"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">全部退回待排池</span>
-            </button>
+            <Tooltip label="将已排作品全部退回待排池（可 Ctrl+Z 撤销）">
+              <button
+                type="button"
+                aria-label="全部退回待排池"
+                disabled={rankedCount === 0 || isDragging}
+                onClick={onClearRankedToPool}
+                className="hidden h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted transition-colors enabled:hover:bg-surface-elevated enabled:hover:text-foreground disabled:opacity-35 md:inline-flex"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">全部退回待排池</span>
+              </button>
+            </Tooltip>
 
             <div className="hidden items-center rounded-lg border border-border bg-surface p-0.5 md:inline-flex">
-              <button
-                type="button"
-                title="撤销 (Ctrl+Z)"
-                aria-label="撤销"
-                disabled={!canUndo || isDragging}
-                onClick={onUndo}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-foreground transition-colors enabled:hover:bg-surface-elevated disabled:opacity-30"
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                title="重做 (Ctrl+Y)"
-                aria-label="重做"
-                disabled={!canRedo || isDragging}
-                onClick={onRedo}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-foreground transition-colors enabled:hover:bg-surface-elevated disabled:opacity-30"
-              >
-                <Redo2 className="h-3.5 w-3.5" />
-              </button>
+              <Tooltip label="撤销 (Ctrl+Z)">
+                <button
+                  type="button"
+                  aria-label="撤销"
+                  disabled={!canUndo || isDragging}
+                  onClick={onUndo}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-foreground transition-colors enabled:hover:bg-surface-elevated disabled:opacity-30"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                </button>
+              </Tooltip>
+              <Tooltip label="重做 (Ctrl+Y)">
+                <button
+                  type="button"
+                  aria-label="重做"
+                  disabled={!canRedo || isDragging}
+                  onClick={onRedo}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-foreground transition-colors enabled:hover:bg-surface-elevated disabled:opacity-30"
+                >
+                  <Redo2 className="h-3.5 w-3.5" />
+                </button>
+              </Tooltip>
             </div>
 
             <input
@@ -295,35 +311,73 @@ export function TopToolbar({
               }}
             />
 
-            <button
-              ref={backupBtnRef}
-              type="button"
-              aria-label="备份与模板"
-              aria-expanded={backupOpen}
-              onClick={() => {
-                setAppearanceOpen(false);
-                setBackupOpen((v) => !v);
-              }}
-              className="hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated md:inline-flex"
-            >
-              <FolderOpen className="h-3.5 w-3.5 text-muted" />
-              <span className="hidden lg:inline">备份 / 模板</span>
-              <ChevronDown className="h-3 w-3 text-muted" />
-            </button>
+            <Tooltip label="备份 JSON 与分享模板包">
+              <button
+                ref={backupBtnRef}
+                type="button"
+                aria-label="备份与模板"
+                aria-expanded={backupOpen}
+                onClick={() => {
+                  setAppearanceOpen(false);
+                  setExportMenuOpen(false);
+                  setBackupOpen((v) => !v);
+                }}
+                className="hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated md:inline-flex"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-muted" />
+                <span className="hidden lg:inline">备份 / 模板</span>
+                <ChevronDown className="h-3 w-3 text-muted" />
+              </button>
+            </Tooltip>
 
+            {/* 桌面端分段式导出主按钮：左键一键导出，右键打开预览与排版菜单 */}
+            <div className="hidden shrink-0 items-stretch overflow-hidden rounded-lg bg-red-500 shadow-sm sm:inline-flex">
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={onExportPng}
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-semibold text-white transition-colors hover:bg-red-600 disabled:cursor-wait disabled:opacity-70"
+              >
+                {isExporting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                导出高清图
+              </button>
+              <span aria-hidden="true" className="my-1.5 w-px bg-white/25" />
+              <Tooltip label="导出预览与排版设置">
+                <button
+                  ref={exportMenuBtnRef}
+                  type="button"
+                  aria-label="导出预览与设置"
+                  aria-expanded={exportMenuOpen}
+                  disabled={isExporting}
+                  onClick={() => {
+                    setAppearanceOpen(false);
+                    setBackupOpen(false);
+                    setExportMenuOpen((v) => !v);
+                  }}
+                  className="inline-flex h-8 w-7 items-center justify-center text-white transition-colors hover:bg-red-600 disabled:opacity-70"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </Tooltip>
+            </div>
+
+            {/* 移动端一键导出按钮 */}
             <button
               type="button"
               disabled={isExporting}
               onClick={onExportPng}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-red-500 px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-red-600 disabled:cursor-wait disabled:opacity-70"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-red-500 px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-red-600 disabled:cursor-wait disabled:opacity-70 sm:hidden"
             >
               {isExporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Download className="h-3.5 w-3.5" />
               )}
-              <span className="sm:hidden">导出</span>
-              <span className="hidden sm:inline">导出高清图</span>
+              导出
             </button>
 
             {/* 移动端更多菜单按钮 */}
@@ -431,6 +485,46 @@ export function TopToolbar({
         </div>
       </FloatingMenu>
 
+      {/* 导出选项 Portal 菜单 */}
+      <FloatingMenu
+        open={exportMenuOpen}
+        anchorRef={exportMenuBtnRef}
+        onClose={() => setExportMenuOpen(false)}
+        title="导出选项"
+        ariaLabel="导出选项菜单"
+        align="right"
+        widthClass="w-56"
+      >
+        <div className="p-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setExportMenuOpen(false);
+              onOpenExportPreview();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs text-foreground transition-colors hover:bg-surface-elevated"
+          >
+            <SlidersHorizontal className="h-4 w-4 shrink-0 text-amber-500" />
+            <div>
+              <p className="font-medium">导出预览与排版设置…</p>
+              <p className="text-[11px] text-muted">自动适配 / 标准 / 紧凑 / 1x–3x</p>
+            </div>
+          </button>
+          <button
+            type="button"
+            disabled={!hasCustomExportPrefs}
+            onClick={() => {
+              setExportMenuOpen(false);
+              onResetExportPrefs();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-foreground transition-colors enabled:hover:bg-surface-elevated disabled:opacity-40"
+          >
+            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-muted" />
+            <span>恢复默认导出设置</span>
+          </button>
+        </div>
+      </FloatingMenu>
+
       {/* 外观设置 Portal 面板 */}
       <FloatingMenu
         open={appearanceOpen}
@@ -492,6 +586,18 @@ export function TopToolbar({
               重做
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMoreOpen(false);
+              onOpenExportPreview();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-canvas/50 px-3 py-2.5 text-left text-xs font-medium text-foreground"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-amber-500" />
+            <span>导出预览与排版设置</span>
+          </button>
 
           <button
             type="button"
