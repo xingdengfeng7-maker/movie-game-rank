@@ -1,7 +1,9 @@
 import type {
   BoardMode,
   CardAspectRatio,
+  CardDensity,
   RankBoard,
+  TemplateExportOptions,
   TemplatePackage,
   TemplatePackageType,
   TierLabelStyle,
@@ -22,6 +24,20 @@ export interface ModePreset {
   defaultTitle: (year: number) => string;
   defaultSubtitle: string;
   description: string;
+}
+
+/** 读取当前系统年份 */
+export function getCurrentYear(): number {
+  return new Date().getFullYear();
+}
+
+/** 基于当前年份动态生成常用年份下拉选项 */
+export function getYearOptions(baseYear: number = getCurrentYear()): number[] {
+  const years: number[] = [];
+  for (let y = baseYear + 2; y >= baseYear - 8; y -= 1) {
+    years.push(y);
+  }
+  return years;
 }
 
 /** 经典“从夯到拉”五档默认配色（与 AGENTS.md 视觉令牌一致） */
@@ -89,27 +105,27 @@ export const TIER_LABEL_STYLES: readonly TierStyleOption[] = [
   {
     id: "esports-italic",
     label: "电竞斜切体",
-    description: "加粗斜切 + 斜向切光底纹 + 锐利阴影，年度影游榜张力十足（默认）",
+    description: "加粗斜切 + 斜向切光底纹 + 锐利阴影（默认）",
   },
   {
     id: "cinema-bold",
     label: "影院海报黑",
-    description: "特粗现代黑体 + 柔和立体投影 + 细腻内高光边，经典百搭",
+    description: "特粗现代黑体 + 柔和立体投影",
   },
   {
     id: "variety-stroke",
     label: "综艺描边体",
-    description: "高辨识度粗字 + 8 向深色外描边 + 硬朗双层立体影，爆款梗感最强",
+    description: "8 向深色外描边 + 硬朗双层立体影",
   },
   {
     id: "editorial-serif",
     label: "烫金印章体",
-    description: "典雅粗衬线体 + 上下对称细线，电影影单文艺质感",
+    description: "典雅粗衬线体 + 上下对称细线",
   },
   {
     id: "emboss-glow",
     label: "浮雕光晕体",
-    description: "粗体柔光浮雕投影 + 背后超大水印底字，层次精致",
+    description: "粗体柔光浮雕 + 超大水印底字",
   },
 ] as const;
 
@@ -117,9 +133,21 @@ export const DEFAULT_TIER_STYLE: TierLabelStyle = "esports-italic";
 
 export const ASPECT_RATIO_LABELS: Record<CardAspectRatio, string> = {
   "2:3": "2:3 海报",
-  "16:9": "16:9 横图",
   "3:4": "3:4 竖图",
+  "16:9": "16:9 横图",
   "1:1": "1:1 方图",
+};
+
+export const CARD_DENSITY_LABELS: Record<CardDensity, string> = {
+  compact: "紧凑",
+  standard: "标准",
+  comfortable: "宽松",
+};
+
+export const DEFAULT_TEMPLATE_EXPORT_OPTIONS: TemplateExportOptions = {
+  stripNotes: true,
+  shuffleItems: true,
+  resetSubtitle: true,
 };
 
 /** 生成默认五档行数据 */
@@ -135,7 +163,7 @@ export function createDefaultTierRows(): TierRow[] {
 /** 创建一份干净的年度/主题排行榜单 */
 export function createBoard(
   mode: BoardMode,
-  year: number = new Date().getFullYear(),
+  year: number = getCurrentYear(),
 ): RankBoard {
   const preset = MODE_PRESETS[mode];
   const now = new Date().toISOString();
@@ -150,6 +178,8 @@ export function createBoard(
     aspectRatio: preset.defaultAspectRatio,
     showTitles: true,
     tierStyle: DEFAULT_TIER_STYLE,
+    cardDensity: "compact",
+    isDemo: false,
     tiers: createDefaultTierRows(),
     unrankedIds: [],
     items: {},
@@ -158,16 +188,28 @@ export function createBoard(
   };
 }
 
+function shuffleArray<T>(list: T[]): T[] {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 /**
- * 构建导出用的 JSON 数据包：
- * - full-board：完整保留档位内排名与作品
- * - template-pack：清空所有档位内排名，将全部作品放入待排池，方便他人一键开排
+ * 构建导出用的 JSON 数据包（绝不修改原榜单）：
+ * - full-board：完整保留档位内排名、个人备注与副标题
+ * - template-pack：清空所有档位内排名，按 options 处理备注、顺序与副标题
  */
 export function buildTemplatePackage(
   board: RankBoard,
   type: TemplatePackageType,
+  options: TemplateExportOptions = DEFAULT_TEMPLATE_EXPORT_OPTIONS,
 ): TemplatePackage {
   const cloned: RankBoard = JSON.parse(JSON.stringify(board));
+  delete cloned.isDemo;
+
   if (type === "template-pack") {
     const allIds: string[] = [];
     const seen = new Set<string>();
@@ -186,7 +228,18 @@ export function buildTemplatePackage(
         allIds.push(id);
       }
     }
-    cloned.unrankedIds = allIds;
+
+    if (options.stripNotes) {
+      for (const item of Object.values(cloned.items)) {
+        delete item.note;
+      }
+    }
+
+    if (options.resetSubtitle) {
+      cloned.subtitle = MODE_PRESETS[cloned.mode].defaultSubtitle;
+    }
+
+    cloned.unrankedIds = options.shuffleItems ? shuffleArray(allIds) : allIds;
   }
 
   return {

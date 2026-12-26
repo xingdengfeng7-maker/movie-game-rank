@@ -8,6 +8,7 @@ import { createId } from "@/lib/utils";
 const BOARDS_KEY = "mgr_boards_v1";
 const ACTIVE_BOARD_KEY = "mgr_active_board_id_v1";
 const THEME_KEY = "mgr_theme_v1";
+const POOL_PREFS_KEY = "mgr_pool_prefs_v1";
 
 const itemSchema = z.object({
   id: z.string(),
@@ -40,13 +41,21 @@ const packageSchema = z.object({
     mode: z.enum(["movie", "game", "custom"]),
     aspectRatio: z.enum(["2:3", "16:9", "3:4", "1:1"]).optional(),
     showTitles: z.boolean().default(true),
-    tierStyle: z.enum(["esports-italic", "cinema-bold", "variety-stroke", "editorial-serif", "emboss-glow"]).default(DEFAULT_TIER_STYLE),
-    tiers: z.array(z.object({
-      id: z.string(),
-      label: z.string(),
-      color: z.string().regex(/^#[0-9a-f]{6}$/i),
-      itemIds: z.array(z.string()),
-    })).min(1),
+    tierStyle: z
+      .enum(["esports-italic", "cinema-bold", "variety-stroke", "editorial-serif", "emboss-glow"])
+      .default(DEFAULT_TIER_STYLE),
+    cardDensity: z.enum(["compact", "standard", "comfortable"]).default("compact"),
+    isDemo: z.boolean().optional(),
+    tiers: z
+      .array(
+        z.object({
+          id: z.string(),
+          label: z.string(),
+          color: z.string().regex(/^#[0-9a-f]{6}$/i),
+          itemIds: z.array(z.string()),
+        }),
+      )
+      .min(1),
     items: z.record(z.string().min(1).refine((id) => id !== "__proto__"), itemSchema),
     unrankedIds: z.array(z.string()).default([]),
     createdAt: z.string(),
@@ -59,38 +68,99 @@ export interface StudioState {
   activeBoardId: string;
 }
 
-/** 从 IndexedDB 加载多年度榜单状态 */
-export async function loadStudioState(): Promise<StudioState | null> {
+export type LoadStudioResult =
+  | { status: "loaded"; state: StudioState }
+  | { status: "empty" }
+  | { status: "unavailable"; message: string }
+  | { status: "error"; message: string };
+
+export type SaveStudioResult =
+  | { ok: true }
+  | { ok: false; reason: "unavailable" | "error"; message: string };
+
+export interface PoolUiPrefs {
+  pinned: boolean;
+  collapsed: boolean;
+}
+
+function isIndexedDbAvailable(): boolean {
+  return typeof window !== "undefined" && typeof window.indexedDB !== "undefined" && window.indexedDB !== null;
+}
+
+function formatStorageError(error: unknown, fallback: string): string {
+  if (error instanceof DOMException) {
+    if (error.name === "QuotaExceededError") {
+      return "浏览器本地存储空间已满，请先导出 JSON 备份并清理部分大容量封面。";
+    }
+    if (error.name === "SecurityError" || error.name === "InvalidStateError") {
+      return "当前浏览器环境禁止访问本地 IndexedDB 存储（可能处于隐私模式）。";
+    }
+  }
+  return error instanceof Error && error.message ? `${fallback}（${error.message}）` : fallback;
+}
+
+/**
+ * 从 IndexedDB 加载多年度榜单状态。
+ * 严格区分「首次为空」与「读取失败/不可用」，避免读取异常时用默认示例覆盖用户数据。
+ */
+export async function loadStudioState(): Promise<LoadStudioResult> {
+  if (!isIndexedDbAvailable()) {
+    return {
+      status: "unavailable",
+      message: "当前浏览器不支持或已禁用 IndexedDB 本地存储，修改仅在当前页面会话生效。",
+    };
+  }
   try {
     const [boards, activeBoardId] = await Promise.all([
       get<RankBoard[]>(BOARDS_KEY),
       get<string>(ACTIVE_BOARD_KEY),
     ]);
-    if (!Array.isArray(boards) || boards.length === 0) {
-      return null;
+    if (boards === undefined || boards === null || (Array.isArray(boards) && boards.length === 0)) {
+      return { status: "empty" };
+    }
+    if (!Array.isArray(boards)) {
+      return {
+        status: "error",
+        message: "本地保存的数据结构异常，为避免覆盖原有档案，已暂停自动写入。请先导出备份或重试读取。",
+      };
     }
     const validActive =
       typeof activeBoardId === "string" && boards.some((b) => b.id === activeBoardId)
         ? activeBoardId
         : boards[0].id;
-    return { boards, activeBoardId: validActive };
-  } catch {
-    return null;
+    return { status: "loaded", state: { boards, activeBoardId: validActive } };
+  } catch (error) {
+    return {
+      status: "error",
+      message: formatStorageError(error, "无法读取浏览器本地存档，为避免覆盖数据已暂停自动写入。"),
+    };
   }
 }
 
-/** 将多年度榜单状态写入 IndexedDB */
+/** 将多年度榜单状态写入 IndexedDB，并返回真实结果 */
 export async function saveStudioState(
   boards: RankBoard[],
   activeBoardId: string,
-): Promise<void> {
+): Promise<SaveStudioResult> {
+  if (!isIndexedDbAvailable()) {
+    return {
+      ok: false,
+      reason: "unavailable",
+      message: "浏览器 IndexedDB 不可用，无法自动保存到本机，请及时导出 JSON 备份。",
+    };
+  }
   try {
     await Promise.all([
       set(BOARDS_KEY, boards),
       set(ACTIVE_BOARD_KEY, activeBoardId),
     ]);
-  } catch {
-    // 隐私模式或无 IndexedDB 时静默跳过，避免中断用户交互
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "error",
+      message: formatStorageError(error, "保存到本机失败，请重试或立即导出 JSON 备份。"),
+    };
   }
 }
 
@@ -110,6 +180,32 @@ export function saveTheme(theme: ThemeMode): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // ignore
+  }
+}
+
+/** 读取轻量待排池停靠偏好（仅存布尔标记） */
+export function loadPoolPrefs(): PoolUiPrefs {
+  if (typeof window === "undefined") return { pinned: true, collapsed: false };
+  try {
+    const raw = window.localStorage.getItem(POOL_PREFS_KEY);
+    if (!raw) return { pinned: true, collapsed: false };
+    const parsed = JSON.parse(raw) as Partial<PoolUiPrefs>;
+    return {
+      pinned: typeof parsed.pinned === "boolean" ? parsed.pinned : true,
+      collapsed: typeof parsed.collapsed === "boolean" ? parsed.collapsed : false,
+    };
+  } catch {
+    return { pinned: true, collapsed: false };
+  }
+}
+
+/** 写入轻量待排池停靠偏好 */
+export function savePoolPrefs(prefs: PoolUiPrefs): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(POOL_PREFS_KEY, JSON.stringify(prefs));
   } catch {
     // ignore
   }
@@ -167,6 +263,8 @@ export function parseImportedPackage(rawText: string): {
     ...raw,
     id: createId("board"),
     aspectRatio: raw.aspectRatio ?? MODE_PRESETS[raw.mode].defaultAspectRatio,
+    cardDensity: raw.cardDensity ?? "compact",
+    isDemo: false,
     tiers,
     items,
     unrankedIds: [...take(raw.unrankedIds), ...remaining.values()],
