@@ -264,7 +264,7 @@ export function resolveSafeExportScale(
   return {
     requestedScale,
     effectiveScale: 1,
-    downgraded: requestedScale > 1,
+    downgraded: false,
     exceedsEvenAt1x: true,
     pixelWidth: safeW,
     pixelHeight: safeH,

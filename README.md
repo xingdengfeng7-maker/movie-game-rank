@@ -2,7 +2,7 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 本地版本已完成 Stage 7，包含 33 项 Playwright 测试。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 本地版本已完成 Stage 7.5，包含 39 项 Playwright 测试。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank&env=TMDB_API_KEY&envDescription=Optional%20TMDB%20API%20Key%20for%20online%20movie%20search&envLink=https%3A%2F%2Fwww.themoviedb.org%2Fsettings%2Fapi)
 
@@ -20,7 +20,7 @@
 ### 移动端独立响应式布局（390×844 单屏清晰呈现 + 底部快捷栏）
 ![movie-game-rank 移动端界面](./docs/screenshots/mobile-studio.png)
 
-### 2x 高清净版 PNG 导出效果（移动端与桌面端共享独立宽版渲染）
+### 2x 高清净版 PNG 导出效果
 ![movie-game-rank 2x 高清导出图](./docs/screenshots/export-2x-dark.png)
 
 ## 核心特性
@@ -38,7 +38,9 @@
   - TMDB 可选 API Key 中文搜电影（服务端统一配置，访客免填 Key）；
   - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。
 - **撤销和重做**（Ctrl+Z / Ctrl+Y）按榜单分别保留最近 30 步操作。
-- **高清净版导图与导出预览**：顶栏采用分段式导出主按钮（左键一键直出高清 PNG，右侧下拉打开独立导出预览弹窗）；支持 **自动适配 / 标准宽版（1200px）/ 紧凑分享** 三种布局、`1x / 2x / 3x` 清晰度（超大画布安全降采样提醒）、以及独立的片名 / 空档位 / 统计进度 / 副标题 / 底部署名 / 排序说明 / 备注图标开关，预览与最终下载共用独立于视口宽度的 `<ExportBoard>` 渲染器，且绝不修改原榜单数据。
+- **高清净版导图**　默认一键导出 2× PNG。桌面榜单区域宽度达到 1100 px 时沿用工作台宽度，窄屏默认使用 1200 px 标准宽版。待排池、编辑控件和备注正文都不会出现在图片中。
+- **预览与排版**　从导出按钮右侧下拉菜单或手机“更多操作”打开。可选自动适配、标准宽版、紧凑分享和 1×、2×、3× 清晰度，独立控制片名、空档位、统计进度、副标题、底部署名、排序说明和备注图标。预览中下载使用所示排版。自定义设置会保留到下次一键导出，点“恢复默认”可恢复默认宽度规则。
+- **大榜单**　多档作品较多时会按档位分段绘制，再合成一张 PNG。画布过大时会降低倍率并显示实际尺寸。如果 1× 仍超限，可隐藏空档位或改用紧凑分享。取消“保留空档位”且没有已排作品时，两个下载入口都会阻止生成空图。
 - **紧凑固定待排池与原创示例画廊**：桌面固定态待排池采用独立小尺寸缩略图（`2:3` 为 `58×87px`），整体高度降至 `152px`（`1280×720` 下占比 `21.1%`），并修复浅色模式透明透色问题；内置 10 种几何插画风格、电影/游戏各 23 项纯本地 SVG 示例海报（已排 18 / 待排 5），点击「开始我的榜单」仍创建真正空白榜单且绝不覆盖已有存档。
 
 ## 本地存档与多标签页
@@ -103,7 +105,7 @@ Playwright 会在本机 3210 端口启动生产构建。默认测试使用固定
 
 ## 协作开发规范
 
-本项目采用 **Antigravity × Codex** 四阶段接力开发，完整架构红线、视觉令牌与阶段划分请先阅读 [`AGENTS.md`](./AGENTS.md)。
+本项目由 **Antigravity × Codex** 分阶段协作开发，完整架构红线、视觉令牌与阶段划分请先阅读 [`AGENTS.md`](./AGENTS.md)。
 
 ## 开源许可
 

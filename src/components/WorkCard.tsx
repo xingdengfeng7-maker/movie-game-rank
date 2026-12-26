@@ -93,6 +93,7 @@ export function WorkCardBody({
 
       {item.note ? (
         <div
+          data-export-ignore="true"
           title={item.note}
           className={cn(
             "pointer-events-none absolute left-1 top-1 z-10 flex items-center justify-center rounded-full bg-black/70 text-amber-300 shadow-sm backdrop-blur-sm",

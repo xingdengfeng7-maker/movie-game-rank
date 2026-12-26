@@ -90,6 +90,32 @@
   animation: modalIn 190ms ease-out;
 }
 
+/* 矮屏优先让设置区独立滚动，避免下载栏遮挡触控区域。 */
+@media (max-height: 500px) {
+  .export-preview-canvas {
+    min-height: 0;
+    height: 36%;
+  }
+}
+
+@media (min-width: 540px) and (max-width: 767px) and (max-height: 500px) {
+  .export-preview-body {
+    flex-direction: row;
+  }
+
+  .export-preview-canvas {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    border-bottom: 0;
+    border-right: 1px solid var(--color-border);
+  }
+
+  .export-preview-settings {
+    flex: 0 0 min(42vw, 272px);
+  }
+}
+
 @layer base {
   html,
   body {

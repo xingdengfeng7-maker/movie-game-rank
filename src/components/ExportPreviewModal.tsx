@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Download,
@@ -13,17 +14,16 @@ import {
 } from "lucide-react";
 import type { RankBoard, ThemeMode } from "@/types/rank";
 import {
-  DEFAULT_EXPORT_CONFIG,
   type ExportConfig,
   type ExportLayoutMode,
   type ExportScale,
 } from "@/types/export";
 import { computeExportLayout, resolveSafeExportScale } from "@/lib/export-layout";
+import { isDefaultExportConfig } from "@/lib/export-prefs";
 import { cn } from "@/lib/utils";
 import { ExportBoard } from "@/components/ExportBoard";
 
 interface ExportPreviewModalProps {
-  open: boolean;
   board: RankBoard;
   theme: ThemeMode;
   config: ExportConfig;
@@ -31,7 +31,7 @@ interface ExportPreviewModalProps {
   exportError: string;
   onChangeConfig: (next: ExportConfig) => void;
   onResetConfig: () => void;
-  onDownload: (config: ExportConfig) => void;
+  onDownload: () => void;
   onClose: () => void;
 }
 
@@ -48,7 +48,6 @@ const SCALE_OPTIONS: { value: ExportScale; label: string; hint: string }[] = [
 ];
 
 export function ExportPreviewModal({
-  open,
   board,
   theme,
   config,
@@ -59,6 +58,7 @@ export function ExportPreviewModal({
   onDownload,
   onClose,
 }: ExportPreviewModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
@@ -67,18 +67,39 @@ export function ExportPreviewModal({
 
   const layout = useMemo(() => computeExportLayout(board, config), [board, config]);
 
-  useEffect(() => {
-    if (!open) return;
-    setZoomMode("fit");
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    const previousOverflow = document.documentElement.style.overflowY;
+    document.documentElement.style.overflowY = "hidden";
+    dialog.querySelector("button")?.focus({ preventScroll: true });
+    return () => {
+      document.documentElement.style.overflowY = previousOverflow;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.isComposing) {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const dialog = dialogRef.current!;
+      const controls = dialog.querySelectorAll<HTMLElement>("button:enabled, input:enabled");
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active) || active === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [onClose]);
 
   useLayoutEffect(() => {
-    if (!open) return;
     const boardEl = boardRef.current;
     const vpEl = viewportRef.current;
     if (!boardEl || !vpEl) return;
@@ -97,9 +118,7 @@ export function ExportPreviewModal({
     observer.observe(boardEl);
     observer.observe(vpEl);
     return () => observer.disconnect();
-  }, [open, config, board, theme]);
-
-  if (!open) return null;
+  }, [config, board, theme]);
 
   const actualW = measured?.width ?? layout.logicalWidth;
   const actualH = measured?.height ?? layout.estimatedHeight;
@@ -107,6 +126,7 @@ export function ExportPreviewModal({
 
   const fitRatio = Math.min(1, viewportW / Math.max(1, actualW));
   const previewScale = zoomMode === "fit" ? fitRatio : zoomMode;
+  const minZoom = Math.min(0.25, fitRatio);
   const scaledW = Math.round(actualW * previewScale);
   const scaledH = Math.round(actualH * previewScale);
 
@@ -128,26 +148,18 @@ export function ExportPreviewModal({
     { key: "showNoteBadge", label: "备注图标" },
   ];
 
-  const isDefault =
-    config.layout === DEFAULT_EXPORT_CONFIG.layout &&
-    config.scale === DEFAULT_EXPORT_CONFIG.scale &&
-    config.showTitles === DEFAULT_EXPORT_CONFIG.showTitles &&
-    config.showEmptyTiers === DEFAULT_EXPORT_CONFIG.showEmptyTiers &&
-    config.showStats === DEFAULT_EXPORT_CONFIG.showStats &&
-    config.showSubtitle === DEFAULT_EXPORT_CONFIG.showSubtitle &&
-    config.showFooterBrand === DEFAULT_EXPORT_CONFIG.showFooterBrand &&
-    config.showSortHint === DEFAULT_EXPORT_CONFIG.showSortHint &&
-    config.showNoteBadge === DEFAULT_EXPORT_CONFIG.showNoteBadge;
+  const isDefault = isDefaultExportConfig(config);
 
   const canDownload = !layout.isEmptyResult && !safeScale.exceedsEvenAt1x && !isExporting;
 
-  return (
+  return createPortal(
     <div
       data-export-ignore="true"
       className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/70 p-0 backdrop-blur-sm md:items-center md:p-5 animate-fade-in"
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="导出预览"
@@ -159,7 +171,7 @@ export function ExportPreviewModal({
           <div>
             <h2 className="text-[15px] font-bold text-foreground md:text-base">导出预览与排版</h2>
             <p className="text-[11px] text-muted">
-              独立净版排版 · 仅影响导出图片，不改动当前榜单数据
+              <span className="max-[350px]:hidden">独立净版排版 · </span>仅影响导出图片，不改动当前榜单数据
             </p>
           </div>
           <button
@@ -173,18 +185,17 @@ export function ExportPreviewModal({
         </div>
 
         {/* 主体：桌面左右分栏，移动上下排列 */}
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="export-preview-body flex min-h-0 flex-1 flex-col md:flex-row">
           {/* 预览画布区 */}
-          <div className="flex h-[42dvh] min-h-[210px] shrink-0 flex-col border-b border-border bg-canvas/80 md:h-auto md:min-w-0 md:flex-1 md:border-b-0 md:border-r">
+          <div className="export-preview-canvas flex h-[42dvh] min-h-[210px] shrink-0 flex-col border-b border-border bg-canvas/80 md:h-auto md:min-w-0 md:flex-1 md:border-b-0 md:border-r">
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-surface/60 px-3 py-1.5 text-[11px] text-muted">
-              <span>实时预览（逻辑宽 {actualW}px）</span>
-              <div className="flex items-center gap-1">
+              <span>实时预览<span className="inline-block">（逻辑宽 {actualW}px）</span></span>
+              <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                 <button
                   type="button"
                   aria-label="缩小预览"
-                  onClick={() =>
-                    setZoomMode(Math.max(0.25, Number(((zoomMode === "fit" ? fitRatio : zoomMode) - 0.15).toFixed(2))))
-                  }
+                  disabled={previewScale <= minZoom}
+                  onClick={() => setZoomMode(Math.max(minZoom, previewScale - 0.15))}
                   className="flex h-6 w-6 items-center justify-center rounded border border-border bg-surface text-foreground hover:bg-surface-elevated"
                 >
                   <Minus className="h-3 w-3" />
@@ -195,9 +206,8 @@ export function ExportPreviewModal({
                 <button
                   type="button"
                   aria-label="放大预览"
-                  onClick={() =>
-                    setZoomMode(Math.min(1.25, Number(((zoomMode === "fit" ? fitRatio : zoomMode) + 0.15).toFixed(2))))
-                  }
+                  disabled={previewScale >= 1.25}
+                  onClick={() => setZoomMode(Math.min(1.25, previewScale + 0.15))}
                   className="flex h-6 w-6 items-center justify-center rounded border border-border bg-surface text-foreground hover:bg-surface-elevated"
                 >
                   <Plus className="h-3 w-3" />
@@ -255,8 +265,8 @@ export function ExportPreviewModal({
           </div>
 
           {/* 右侧/下部 设置区 */}
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 md:w-[272px] md:flex-none md:shrink-0 md:p-4">
-            <div className="space-y-4">
+          <div className="export-preview-settings min-h-0 flex-1 overflow-y-auto p-4 md:w-[272px] md:flex-none md:shrink-0 md:p-4">
+            <fieldset disabled={isExporting} className="min-w-0 space-y-4">
               {/* 排版方式 */}
               <section>
                 <p className="mb-2 text-xs font-semibold text-foreground">排版方式</p>
@@ -323,15 +333,14 @@ export function ExportPreviewModal({
                     );
                   })}
                 </div>
-                {safeScale.downgraded && safeScale.warning ? (
-                  <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-700 dark:text-amber-200">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-                    <span>{safeScale.warning}</span>
-                  </p>
-                ) : null}
-                {safeScale.exceedsEvenAt1x && safeScale.warning ? (
-                  <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-2 text-[11px] leading-snug text-red-700 dark:text-red-200">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+                {!layout.isEmptyResult && safeScale.warning ? (
+                  <p className={cn(
+                    "mt-2 flex items-start gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] leading-snug",
+                    safeScale.exceedsEvenAt1x
+                      ? "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-200"
+                      : "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-200",
+                  )}>
+                    <AlertTriangle className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", safeScale.exceedsEvenAt1x ? "text-red-500" : "text-amber-500")} />
                     <span>{safeScale.warning}</span>
                   </p>
                 ) : null}
@@ -375,7 +384,7 @@ export function ExportPreviewModal({
                   {exportError}
                 </p>
               ) : null}
-            </div>
+            </fieldset>
           </div>
         </div>
 
@@ -384,6 +393,8 @@ export function ExportPreviewModal({
           <div className="min-w-0 text-xs text-muted">
             {layout.isEmptyResult ? (
               <span>无导出内容</span>
+            ) : safeScale.exceedsEvenAt1x ? (
+              <span className="text-red-600 dark:text-red-300">尺寸超限，无法下载</span>
             ) : (
               <span>
                 预计尺寸{" "}
@@ -412,7 +423,7 @@ export function ExportPreviewModal({
             <button
               type="button"
               disabled={!canDownload}
-              onClick={() => onDownload(config)}
+              onClick={onDownload}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-500 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isExporting ? (
@@ -425,6 +436,7 @@ export function ExportPreviewModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

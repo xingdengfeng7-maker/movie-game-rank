@@ -216,6 +216,7 @@ export function ExportBoard({ board, config, theme, boardRef }: ExportBoardProps
                   }}
                 >
                   <TierBadgeText
+                    forExport
                     label={tier.label}
                     style={tierStyle}
                     compact={config.layout === "compact"}
@@ -223,6 +224,7 @@ export function ExportBoard({ board, config, theme, boardRef }: ExportBoardProps
                 </div>
 
                 <div
+                  data-export-items=""
                   style={{
                     flex: 1,
                     display: "flex",

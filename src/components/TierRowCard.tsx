@@ -37,21 +37,21 @@ export function TierBadgeText({
   label,
   style,
   compact = false,
+  forExport = false,
 }: {
   label: string;
   style: TierLabelStyle;
   compact?: boolean;
+  forExport?: boolean;
 }) {
   const len = Array.from(label.trim()).length;
+  // 分享画布固定使用桌面端字号，工作台仍跟随断点。
+  const sizes = forExport
+    ? ["text-[19px]", "text-base", "text-[15px]"]
+    : ["text-base sm:text-[19px]", "text-[15px] sm:text-base", "text-sm sm:text-[15px]"];
   const baseSize = compact
-    ? len >= 4
-      ? "text-xs"
-      : "text-sm"
-    : len >= 5
-      ? "text-sm sm:text-[15px]"
-      : len >= 4
-        ? "text-[15px] sm:text-base"
-        : "text-base sm:text-[19px]";
+    ? len >= 4 ? "text-xs" : "text-sm"
+    : sizes[len >= 5 ? 2 : len >= 4 ? 1 : 0];
 
   switch (style) {
     case "variety-stroke":
@@ -259,6 +259,7 @@ export function TierRowCard({
       {/* 右侧拖拽放置区 */}
       <div
         ref={setNodeRef}
+        data-export-items=""
         className={cn(
           "flex flex-1 flex-wrap items-start transition-colors duration-150",
           gapClass,

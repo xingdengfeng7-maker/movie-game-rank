@@ -67,7 +67,7 @@ interface TopToolbarProps {
   onRedo: () => void;
   onClearRankedToPool: () => void;
   onExportPng: () => void;
-  onOpenExportPreview: () => void;
+  onOpenExportPreview: (trigger: HTMLButtonElement | null) => void;
   onResetExportPrefs: () => void;
   hasCustomExportPrefs: boolean;
   onExportJsonFull: () => void;
@@ -500,7 +500,7 @@ export function TopToolbar({
             type="button"
             onClick={() => {
               setExportMenuOpen(false);
-              onOpenExportPreview();
+              onOpenExportPreview(exportMenuBtnRef.current);
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs text-foreground transition-colors hover:bg-surface-elevated"
           >
@@ -591,7 +591,7 @@ export function TopToolbar({
             type="button"
             onClick={() => {
               setMoreOpen(false);
-              onOpenExportPreview();
+              onOpenExportPreview(moreBtnRef.current);
             }}
             className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-canvas/50 px-3 py-2.5 text-left text-xs font-medium text-foreground"
           >
