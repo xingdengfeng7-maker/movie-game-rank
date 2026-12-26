@@ -1,0 +1,99 @@
+# AGENTS.md — 双工具协作契约（Antigravity × Codex）
+
+本文件是 `movie-game-rank`（从夯到拉：电影与游戏双模式主观排行与年度总结开源工具）的唯一工程契约。无论是 **Antigravity** 还是 **Codex** 接手本项目，开工前都必须先完整阅读本文件并严格遵守以下约定。
+
+---
+
+## 1. 项目目标
+
+打造一个**美观、顺滑、可多年复用且支持开源分享**的“从夯到拉” Tier List 排行工作台：
+
+- **双模式 + 自定义**：内置**电影模式**（默认 `2:3` 竖版海报）、**游戏模式**（默认 `16:9` 横版头图，可切 `3:4` 竖版）与**自定义模式**（默认 `1:1` 方图）。
+- **年度总结多榜单架构**：支持新建、切换、归档多个榜单（按年份 + 模式管理），每年都能复用同一套工具沉淀个人档案。
+- **模板包分享**：区分 `full-board`（含排名的完整备份）与 `template-pack`（仅含待排作品池与档位配置的模板包），方便开源分享给他人直接拖动排名。
+- **高清净版导图**：使用 `html-to-image` 导出 2x 高清 PNG，导出时自动隐藏编辑控件、空行占位提示与待排池。
+
+---
+
+## 2. 四阶段接力分工（Antigravity × Codex）
+
+每次工具交接必须先通过 `npm run typecheck && npm run lint && npm run build` 并完成一次干净的 `git commit`。
+
+| 阶段 | 主力工具 | 交付范围 | 状态 |
+| --- | --- | --- | --- |
+| Stage 1 | Antigravity | 项目骨架、核心类型契约、预设工厂、`AGENTS.md`、MIT 许可与 GitHub 建仓推送 | 进行中 |
+| Stage 2 | Antigravity | 完整 UI 视觉定调（暗色画廊/浅色极简）、双模式切换、`@dnd-kit` 拖拽排序、档位自定义、多年度榜单栏、本地批量传图与 `Ctrl+V` 粘贴、2x 高清 PNG 导出、实机浏览器视觉验收 | 待开始 |
+| Stage 3 | Codex | 服务端 API（`/api/search/game` Steam 免 Key、`/api/search/movie` TMDB 可选降级、`/api/image-proxy` 严格白名单防 SSRF）、`IndexedDB` 持久化与前端压缩、Zod JSON 校验、撤销/重做、Playwright E2E 测试 | 待开始 |
+| Stage 4 | Antigravity | 统一搜索/裁剪/归档抽屉视觉质感、最终浏览器体验验收、Vercel 免费部署与 `README.md` 实拍截图 | 待开始 |
+
+---
+
+## 3. 技术栈与目录规范
+
+- **框架**：Next.js 15（App Router）+ React 19 + TypeScript（`strict: true`）
+- **样式**：Tailwind CSS v3 + CSS Variables（`class` 模式切换深浅色）+ `lucide-react`
+- **拖拽**：`@dnd-kit/core` + `@dnd-kit/sortable` + `@dnd-kit/utilities`
+- **导图与裁剪**：`html-to-image`、`react-easy-crop`
+- **存储与校验**：`idb-keyval`（IndexedDB）、`zod`
+
+```text
+src/
+├── app/
+│   ├── layout.tsx          # 全局布局与暗色画廊风根样式
+│   ├── globals.css         # CSS 变量与深浅色主题色板
+│   ├── page.tsx            # 主工作台入口
+│   └── api/                # Stage 3 新增：搜游戏/搜电影/图片代理 Route Handlers
+├── components/             # 后续新增：Board、TierRow、Card、UnrankedPool、Modals 等
+├── lib/
+│   ├── presets.ts          # 默认“从夯到拉”五档、模式预设与榜单工厂函数
+│   └── utils.ts            # cn() 与 createId()
+└── types/
+    └── rank.ts             # 榜单、作品、档位、模板包核心 TypeScript Schema
+```
+
+---
+
+## 4. 不可违背的工程红线
+
+1. **禁止原生 HTML5 拖拽**：所有卡片拖拽（待排池 → 档位、跨档位移动、同档位左右排序、拖回待排池）必须使用 `@dnd-kit/core` 与 `@dnd-kit/sortable`。
+2. **持久化必须使用 IndexedDB**：禁止把大体积图片 DataURL 或多年度榜单数据塞入 `localStorage`（受约 5MB 配额限制）；后续接入 `idb-keyval` 并在本地上传时做适度压缩（WebP/JPEG）。
+3. **图片代理必须防 SSRF**：实现 `/api/image-proxy` 时，必须只允许 `https:` 协议并校验严格域名白名单：
+   - `image.tmdb.org`
+   - `shared.fastly.steamstatic.com`
+   - `shared.akamai.steamstatic.com`
+   - `cdn.akamai.steamstatic.com`
+   - `store.akamai.steamstatic.com`
+   - `media.rawg.io`
+   同时拦截内网/回环 IP（`127.0.0.0/8`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`::1` 等）、限制重定向与响应体大小及 `Content-Type: image/*`。
+4. **导出净版保障**：`html-to-image` 导出区域只包含标题区与已排档位主体，自动排除编辑图标、增删档位按钮、空行占位文案与底部待排池；所有外链封面必须经同源代理或 DataURL 载入，防止 Canvas CORS 污染导致导出空白。
+5. **密钥零泄露**：禁止在源码、`README.md` 或客户端组件中硬编码真实 API Key；`.env.local` 必须保持在 `.gitignore` 中，仓库只维护 `.env.example`。未配置 `TMDB_API_KEY` 时必须优雅降级并给出中文提示。
+6. **Schema 向前兼容**：修改 `src/types/rank.ts` 中 `RankBoard` / `TemplatePackage` 字段时必须维护 `schemaVersion` 并编写迁移逻辑，确保用户往年导出的 JSON 备份永不失效。
+7. **禁止使用原生 `<img>` 以外的复杂外部依赖阻断导出**：导出区卡片使用普通 `<img>` 搭配 `crossOrigin="anonymous"` 或同源路径，配合 `next.config.mjs` 的 `images: { unoptimized: true }`。
+
+---
+
+## 5. 默认视觉令牌（Design Tokens）
+
+- **默认五档（从高到低）**：
+  1. `夯`：`#EF4444`（鲜红）
+  2. `顶级`：`#F97316`（暖橙）
+  3. `人上人`：`#EAB308`（明黄）
+  4. `NPC`：`#22C55E`（草绿）
+  5. `拉完了`：`#64748B`（冷灰）
+- **暗色画廊风（默认）**：背景 `#0F1115`，卡片面板 `#181B22`，抬升面 `#20242E`，低对比边框 `#2A2F3A`，主文字 `#F3F4F6`，次文字 `#9CA3AF`。
+- **浅色极简风**：背景 `#F6F7F9`，卡片面板 `#FFFFFF`，低对比边框 `#E5E7EB`，主文字 `#111827`，次文字 `#6B7280`。
+- **克制原则**：避免刺眼纯黑、廉价霓虹发光特效和过多装饰渐变；以对齐、留白、统一封面比例（`object-cover`）建立高级感。
+
+---
+
+## 6. 提交与校验规范
+
+提交前在仓库根目录运行并确保全部退出码为 0：
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Commit 消息遵循 Conventional Commits（如 `feat:`、`fix:`、`refactor:`、`test:`、`docs:`、`chore:`）。
