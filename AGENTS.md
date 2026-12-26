@@ -25,6 +25,8 @@
 | Stage 2 | Antigravity | 完整 UI 视觉定调（暗色画廊/浅色极简）、双模式切换、`@dnd-kit` 拖拽排序、档位自定义、多年度榜单栏、本地批量传图与 `Ctrl+V` 粘贴、IndexedDB 持久化与 JSON 导入导出、2x 高清 PNG 导出、实机浏览器视觉验收 | 已完成 |
 | Stage 3 | Codex | 服务端 API（`/api/search/game` Steam 免 Key、`/api/search/movie` TMDB 可选降级、`/api/image-proxy` 严格白名单防 SSRF）、Zod JSON 校验、客户端裁图（`react-easy-crop`）、撤销/重做、Playwright E2E 测试 | 已完成 |
 | Stage 4 | Antigravity | 统一搜索/裁剪/归档弹窗视觉质感、最终浏览器体验验收、Vercel 一键部署入口与 `README.md` 实拍截图 | 已完成 |
+| Stage 5 | Antigravity | 稳定性与功能缺陷修复：Portal 视口感知档位编辑器与浮动菜单/移动抽屉、IndexedDB 真实保存状态反馈与防覆写保护、动态年份与历史年份支持、清空与删除安全区分、模板包隐私与打乱选项 | 已完成 |
+| Stage 6 | Antigravity | 桌面端单行紧凑顶栏与统一外观面板、可固定/收起底部待排池、移动端独立布局与触摸适配、离屏 1200px 宽版 2x PNG 导出、10 视口实测与 10/30/60/100 项规模回归测试 | 已完成 |
 
 ---
 
@@ -39,7 +41,9 @@
 ```text
 docs/
 └── screenshots/
-    ├── studio-dark.png     # 暗色画廊工作台实拍截图
+    ├── studio-dark.png     # 桌面暗色画廊工作台实拍截图
+    ├── studio-light.png    # 桌面浅色极简工作台实拍截图
+    ├── mobile-studio.png   # 移动端 390×844 主界面实拍截图
     └── export-2x-dark.png  # 2x 高清净版 PNG 导出效果图
 src/
 ├── app/
@@ -51,15 +55,19 @@ src/
 │       ├── search/game/route.ts   # Bangumi + Steam 免 Key 中文双引擎搜游戏
 │       └── search/movie/route.ts  # TMDB 中文搜电影（无 Key 优雅降级）
 ├── components/
-│   ├── RankStudio.tsx      # 核心客户端工作台（@dnd-kit 多容器拖拽、剪贴板粘贴、IndexedDB 同步、Toast）
-│   ├── TopToolbar.tsx      # 单行紧凑顶栏（榜单切换、比例分段器、片名开关、JSON 菜单、深浅主题、导出高清图）
-│   ├── TierRowCard.tsx     # 档位行与自定义弹层（纯白居中、5 种艺术字、改名、10 色色板、上下移动、删除退回待排）
-│   ├── WorkCard.tsx        # 可排序作品卡片（4 种比例、悬停操作、DragOverlay 预览体）
-│   ├── UnrankedPool.tsx    # 待排作品池（在线搜索、系统文件拖入、批量传图、手动建卡、载入示例、清空）
-│   ├── BoardManagerModal.tsx # 多年度榜单管理弹窗（新建/切换/复制/删除）
+│   ├── RankStudio.tsx      # 核心客户端工作台（@dnd-kit 多容器拖拽、剪贴板粘贴、IndexedDB 状态与防抖刷新、移动端底栏、Toast）
+│   ├── TopToolbar.tsx      # 单行紧凑顶栏（榜单切换、添加作品、比例切换、外观入口、全部退回待排池、撤销重做、保存状态、备份菜单、导出）
+│   ├── FloatingMenu.tsx    # Portal 视口感知浮动菜单 / 移动端底部安全区抽屉
+│   ├── AppearancePanel.tsx # 统一外观设置面板（5 种艺术字微缩预览、片名开关、比例、卡片密度、深浅主题）
+│   ├── TierEditorPopover.tsx # Portal 视口感知档位编辑器（桌面自动翻转防裁切，移动底部抽屉）
+│   ├── TierRowCard.tsx     # 档位行与纯白居中艺术字组件（支持紧凑/标准/宽松密度与柔和空位提示）
+│   ├── WorkCard.tsx        # 可排序作品卡片（4 种比例 × 3 档密度、触摸滚动协同、点击编辑）
+│   ├── UnrankedPool.tsx    # 可固定/收起桌面底栏 & 移动端抽屉待排池（在线搜索、批量传图、手动建卡、删除确认）
+│   ├── BoardManagerModal.tsx # 多年度榜单管理弹窗（动态年份+自定义年份、按年分组、两步删除确认）
+│   ├── TemplateExportModal.tsx # 分享模板包隐私与打乱导出选项弹窗
 │   ├── ItemEditModal.tsx   # 作品详情编辑、裁剪入口与快捷移动弹窗
-│   ├── SearchModal.tsx     # Steam / TMDB 在线搜索与封面选择弹窗（外层独立滚动防行距压缩）
-│   ├── CoverCropper.tsx    # 基于 react-easy-crop 的按比例封面裁剪弹窗
+│   ├── SearchModal.tsx     # Steam + Bangumi / TMDB 在线搜索（支持连续添加、重复标记、竖/横版预览切换）
+│   ├── CoverCropper.tsx    # 基于 react-easy-crop 的按比例封面裁剪弹窗（支持重置裁剪）
 │   └── useBoardHistory.ts  # 按榜单隔离的 Undo/Redo 历史栈（每榜最多 30 步）
 ├── lib/
 │   ├── presets.ts          # 默认“从夯到拉”五档、5 种艺术字、10 色色板、模式预设、createBoard 与 buildTemplatePackage
@@ -76,8 +84,9 @@ src/
     ├── rank.ts             # 榜单、作品、档位、模板包核心 TypeScript Schema
     └── search.ts           # 搜索响应与结果类型定义
 tests/
-├── api.spec.ts             # 图片代理 SSRF 防护与搜索接口测试
-└── studio.spec.ts          # Playwright 端到端交互、裁图、导图与备份回读测试
+├── api.spec.ts             # 图片代理 SSRF 防护与双引擎搜索接口测试
+├── studio.spec.ts          # Playwright 端到端交互、响应式、保存状态、模板隐私与导图回归测试
+└── scale.spec.ts           # 大规模榜单（10 / 30 / 60 / 100 项）稳定与安全导出测试
 ```
 
 ---

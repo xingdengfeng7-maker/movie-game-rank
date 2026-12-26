@@ -2,32 +2,40 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 四阶段开发与 Playwright 端到端测试已全部完成，支持一键免费部署到 Vercel。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 已完成 Stage 1～6 全部开发、稳定性加固、移动端适配与 16 项 Playwright 端到端测试。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank&env=TMDB_API_KEY&envDescription=Optional%20TMDB%20API%20Key%20for%20online%20movie%20search&envLink=https%3A%2F%2Fwww.themoviedb.org%2Fsettings%2Fapi)
 
 ## 界面与导出效果
 
-### 暗色画廊工作台（默认「电竞斜切体」+ 5 种艺术字自由切换）
-![movie-game-rank 工作台界面](./docs/screenshots/studio-dark.png)
+### 桌面端暗色画廊工作台（单行顶栏 + 固定可折叠待排池）
+![movie-game-rank 桌面暗色工作台](./docs/screenshots/studio-dark.png)
 
-### 2x 高清净版 PNG 导出效果（自动隐藏工具栏、空行提示与待排池）
+### 桌面端浅色极简工作台
+![movie-game-rank 桌面浅色工作台](./docs/screenshots/studio-light.png)
+
+### 移动端独立响应式布局（390×844 单屏完整展示五档 + 底部快捷栏）
+![movie-game-rank 移动端界面](./docs/screenshots/mobile-studio.png)
+
+### 2x 高清净版 PNG 导出效果（移动端亦自动离屏按 1200px 宽版导出）
 ![movie-game-rank 2x 高清导出图](./docs/screenshots/export-2x-dark.png)
 
 ## 核心特性
 
-- **电影 / 游戏 / 自定义三模式预设**：电影与游戏默认均采用紧凑不切字的 `2:3` 竖版封面，也可一键切换 `16:9` 横图、`3:4` 竖图与 `1:1` 方图，统一 `object-cover` 对齐。
-- **经典五档 + 5 种艺术字自由切换**：预设 `夯 / 顶级 / 人上人 / NPC / 拉完了` 经典配色与纯白居中标签，提供 `电竞斜切体（默认） / 影院海报黑 / 综艺描边体 / 烫金印章体 / 浮雕光晕体` 实时切换，支持改名、调色、增删档位与调整顺序。
-- **流畅拖拽体验**：基于 `@dnd-kit` 实现待排池 → 档位、跨档位移动与同档位左右排序，告别难用的原生 HTML5 拖拽。
-- **年度总结多榜单**：按年份与模式管理多份榜单，使用 `IndexedDB` 本地持久化，存下多年个人影游档案。
-- **模板包开源分享**：支持导出完整备份（`full-board`）或仅含待排作品集的模板包（`template-pack`），他人一键导入即可排自己的榜单。
+- **电影 / 游戏 / 自定义三模式预设**：电影与游戏默认均采用紧凑不切字的 `2:3` 竖版封面，支持 `16:9` 横图、`3:4` 竖图与 `1:1` 方图及三档卡片密度（紧凑 / 标准 / 宽松）。
+- **经典五档 + 5 种纯 CSS 艺术字**：预设 `夯 / 顶级 / 人上人 / NPC / 拉完了` 与纯白居中标签，外观面板内提供 `电竞斜切体（默认） / 影院海报黑 / 综艺描边体 / 烫金印章体 / 浮雕光晕体` 实时微缩预览切换；档位编辑面板通过 Portal 视口感知定位，任意档位均完整可见。
+- **固定/可折叠待排作品池**：桌面端首屏即可看到「待排作品」与「添加作品」，支持固定/取消固定、收起/展开与横向滚动；移动端提供底部快捷操作栏与抽屉式待排池。
+- **流畅拖拽体验**：基于 `@dnd-kit` 实现跨容器拖拽与行内左右排序，移动端支持正常上下滑动与长按拖拽、点击快速编辑。
+- **年度总结多榜单与可靠本地保存**：自动读取当前系统年份并支持输入任意历史年份；使用 `IndexedDB` 持久化并提供真实保存状态反馈（保存中 / 已保存 / 失败提醒 + 重试与备份入口）。
+- **安全备份与隐私分享模板包**：区分 `full-board`（完整保留排名、备注与副标题）和 `template-pack`（导出时默认移除个人备注、打乱顺序并重置副标题，不修改当前榜单）。
+- **清晰的操作分层**：「全部退回待排池」（单次点击可撤销）与「删除待排作品 / 删除榜单」（明确数量与二次确认）严格区分。
 - **封面录入**：
-  - 本地批量拖图 + `Ctrl+V` 粘贴截图 + 轻量裁图；
-  - Bangumi + Steam 免 Key 双引擎中文搜游戏（支持「星际拓荒」等中文别名自动桥接 Steam 竖版超清封面，并覆盖 Switch / PS5 主机独占作品）；
+  - 本地批量拖图 + `Ctrl+V` 粘贴截图 + `react-easy-crop` 轻量裁图（支持重置）；
+  - Bangumi + Steam 免 Key 双引擎中文搜游戏（支持「星际拓荒」等中文别名自动桥接 Steam 竖版超清封面，并覆盖 Switch / PS5 主机独占作品，支持连续添加与重复标记）；
   - TMDB 可选 API Key 中文搜电影（服务端统一配置，访客免填 Key）；
-  - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。编辑作品时可以按当前卡片比例裁剪，点击“保存修改”生效。
-- **撤销和重做**（Ctrl+Z / Ctrl+Y）按榜单分别保留最近 30 步操作。拖拽松手后记为一步，刷新页面后清空历史。新建、删除榜单等管理操作不计入历史。
-- **高清净版导图**：一键导出 2x 高清 PNG，自动隐藏操作按钮、空行提示与待排池。
+  - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。
+- **撤销和重做**（Ctrl+Z / Ctrl+Y）按榜单分别保留最近 30 步操作。
+- **高清净版导图**：`html-to-image` 导出 2x 高清 PNG，窄屏自动离屏渲染为 `1200px` 宽版排版，超大型榜单自动安全降采样防内存溢出。
 
 ## 本地开发
 
