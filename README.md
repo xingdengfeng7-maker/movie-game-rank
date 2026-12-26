@@ -2,12 +2,22 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> Stage 3 已完成。Stage 4 将进行视觉验收、部署和截图整理。
+> 四阶段开发与 Playwright 端到端测试已全部完成，开箱即用，支持一键免费部署到 Vercel。
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank&env=TMDB_API_KEY&envDescription=Optional%20TMDB%20API%20Key%20for%20online%20movie%20search&envLink=https%3A%2F%2Fwww.themoviedb.org%2Fsettings%2Fapi)
+
+## 界面与导出效果
+
+### 暗色画廊工作台（默认「电竞斜切体」+ 5 种艺术字自由切换）
+![movie-game-rank 工作台界面](./docs/screenshots/studio-dark.png)
+
+### 2x 高清净版 PNG 导出效果（自动隐藏工具栏、空行提示与待排池）
+![movie-game-rank 2x 高清导出图](./docs/screenshots/export-2x-dark.png)
 
 ## 核心特性
 
 - **电影 / 游戏 / 自定义三模式预设**：一键切换 `2:3` 竖版电影海报、`16:9` 横版游戏头图、`3:4` 竖版封面与 `1:1` 方图，所有封面统一 `object-cover` 对齐。
-- **经典五档 + 自由自定义**：预设 `夯 / 顶级 / 人上人 / NPC / 拉完了` 经典配色，支持改名、调色、增删档位与调整顺序。
+- **经典五档 + 5 种艺术字自由切换**：预设 `夯 / 顶级 / 人上人 / NPC / 拉完了` 经典配色与纯白居中标签，提供 `电竞斜切体（默认） / 影院海报黑 / 综艺描边体 / 烫金印章体 / 浮雕光晕体` 实时切换，支持改名、调色、增删档位与调整顺序。
 - **流畅拖拽体验**：基于 `@dnd-kit` 实现待排池 → 档位、跨档位移动与同档位左右排序，告别难用的原生 HTML5 拖拽。
 - **年度总结多榜单**：按年份与模式管理多份榜单，使用 `IndexedDB` 本地持久化，存下多年个人影游档案。
 - **模板包开源分享**：支持导出完整备份（`full-board`）或仅含待排作品集的模板包（`template-pack`），他人一键导入即可排自己的榜单。
@@ -21,7 +31,7 @@
 
 ## 本地开发
 
-环境要求：推荐 Node.js 22 或 24 LTS。
+环境要求：Node.js 20+（推荐 LTS）。
 
 ```bash
 npm install

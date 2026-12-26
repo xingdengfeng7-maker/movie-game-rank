@@ -122,7 +122,7 @@ export function UnrankedPool({
           <button
             type="button"
             onClick={onSearch}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium hover:bg-border/60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-600 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
           >
             <Search className="h-3.5 w-3.5" />
             在线搜索

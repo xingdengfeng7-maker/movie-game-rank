@@ -24,7 +24,7 @@
 | Stage 1 | Antigravity | 项目骨架、核心类型契约、预设工厂、`AGENTS.md`、MIT 许可与 GitHub 建仓推送 | 已完成 |
 | Stage 2 | Antigravity | 完整 UI 视觉定调（暗色画廊/浅色极简）、双模式切换、`@dnd-kit` 拖拽排序、档位自定义、多年度榜单栏、本地批量传图与 `Ctrl+V` 粘贴、IndexedDB 持久化与 JSON 导入导出、2x 高清 PNG 导出、实机浏览器视觉验收 | 已完成 |
 | Stage 3 | Codex | 服务端 API（`/api/search/game` Steam 免 Key、`/api/search/movie` TMDB 可选降级、`/api/image-proxy` 严格白名单防 SSRF）、Zod JSON 校验、客户端裁图（`react-easy-crop`）、撤销/重做、Playwright E2E 测试 | 已完成 |
-| Stage 4 | Antigravity | 统一搜索/裁剪/归档抽屉视觉质感、最终浏览器体验验收、Vercel 免费部署与 `README.md` 实拍截图 | 待开始 |
+| Stage 4 | Antigravity | 统一搜索/裁剪/归档弹窗视觉质感、最终浏览器体验验收、Vercel 一键部署入口与 `README.md` 实拍截图 | 已完成 |
 
 ---
 
@@ -37,29 +37,47 @@
 - **存储与校验**：`idb-keyval`（IndexedDB）、`zod`
 
 ```text
+docs/
+└── screenshots/
+    ├── studio-dark.png     # 暗色画廊工作台实拍截图
+    └── export-2x-dark.png  # 2x 高清净版 PNG 导出效果图
 src/
 ├── app/
 │   ├── layout.tsx          # 全局布局与暗色画廊风根样式
 │   ├── globals.css         # CSS 变量、深浅色主题色板与滚动条
 │   ├── page.tsx            # 主工作台入口（渲染 RankStudio）
-│   └── api/                # Stage 3 新增：搜游戏/搜电影/图片代理 Route Handlers
+│   └── api/
+│       ├── image-proxy/route.ts   # 同源 HTTPS 白名单图片代理
+│       ├── search/game/route.ts   # Steam 商店免 Key 中文搜游戏
+│       └── search/movie/route.ts  # TMDB 中文搜电影（无 Key 优雅降级）
 ├── components/
 │   ├── RankStudio.tsx      # 核心客户端工作台（@dnd-kit 多容器拖拽、剪贴板粘贴、IndexedDB 同步、Toast）
 │   ├── TopToolbar.tsx      # 单行紧凑顶栏（榜单切换、比例分段器、片名开关、JSON 菜单、深浅主题、导出高清图）
-│   ├── TierRowCard.tsx     # 档位行与自定义弹层（改名、10 色色板/自定义色、上下移动、删除退回待排）
+│   ├── TierRowCard.tsx     # 档位行与自定义弹层（纯白居中、5 种艺术字、改名、10 色色板、上下移动、删除退回待排）
 │   ├── WorkCard.tsx        # 可排序作品卡片（4 种比例、悬停操作、DragOverlay 预览体）
-│   ├── UnrankedPool.tsx    # 待排作品池（支持系统文件拖入、批量传图、手动建卡、载入示例、清空）
+│   ├── UnrankedPool.tsx    # 待排作品池（在线搜索、系统文件拖入、批量传图、手动建卡、载入示例、清空）
 │   ├── BoardManagerModal.tsx # 多年度榜单管理弹窗（新建/切换/复制/删除）
-│   └── ItemEditModal.tsx   # 作品详情编辑与快捷移动弹窗（手机端友好）
+│   ├── ItemEditModal.tsx   # 作品详情编辑、裁剪入口与快捷移动弹窗
+│   ├── SearchModal.tsx     # Steam / TMDB 在线搜索与封面选择弹窗（外层独立滚动防行距压缩）
+│   ├── CoverCropper.tsx    # 基于 react-easy-crop 的按比例封面裁剪弹窗
+│   └── useBoardHistory.ts  # 按榜单隔离的 Undo/Redo 历史栈（每榜最多 30 步）
 ├── lib/
-│   ├── presets.ts          # 默认“从夯到拉”五档、10 色色板、模式预设、createBoard 与 buildTemplatePackage
+│   ├── presets.ts          # 默认“从夯到拉”五档、5 种艺术字、10 色色板、模式预设、createBoard 与 buildTemplatePackage
 │   ├── demo-data.ts        # 纯本地 Base64 SVG 海报/头图生成器与电影/游戏初始示例
-│   ├── image.ts            # 上传/粘贴图片 Canvas 压缩（WebP/JPEG）与标题提取
-│   ├── storage.ts          # idb-keyval IndexedDB 持久化、主题存取与 JSON 导入防御校验（Zod）
+│   ├── image.ts            # 上传/粘贴图片 Canvas 压缩（WebP/JPEG）、裁图输出与标题提取
+│   ├── cover-url.ts        # 封面域名白名单校验与同源代理地址构造
+│   ├── storage.ts          # idb-keyval IndexedDB 持久化、主题存取与 Zod JSON 导入校验
 │   ├── export-image.ts     # html-to-image 2x 净版 PNG 导出（自动跳过 data-export-ignore="true"）
-│   └── utils.ts            # cn()、createId()、getContrastTextColor() 与 UTF-8 安全 svgToBase64DataUrl()
+│   ├── utils.ts            # cn()、createId()、getContrastTextColor() 与 UTF-8 安全 svgToBase64DataUrl()
+│   └── server/
+│       ├── image-proxy.ts  # TLS lookup 公网 IP 校验、防重定向、大小与 MIME 限制
+│       └── search.ts       # 搜索参数校验与上游请求封装
 └── types/
-    └── rank.ts             # 榜单、作品、档位、模板包核心 TypeScript Schema
+    ├── rank.ts             # 榜单、作品、档位、模板包核心 TypeScript Schema
+    └── search.ts           # 搜索响应与结果类型定义
+tests/
+├── api.spec.ts             # 图片代理 SSRF 防护与搜索接口测试
+└── studio.spec.ts          # Playwright 端到端交互、裁图、导图与备份回读测试
 ```
 
 ---
