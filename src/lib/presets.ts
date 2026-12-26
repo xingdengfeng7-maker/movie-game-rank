@@ -4,6 +4,7 @@ import type {
   RankBoard,
   TemplatePackage,
   TemplatePackageType,
+  TierLabelStyle,
   TierRow,
 } from "@/types/rank";
 import { createId } from "@/lib/utils";
@@ -77,6 +78,43 @@ export const MODE_PRESETS: Record<BoardMode, ModePreset> = {
   },
 };
 
+export interface TierStyleOption {
+  id: TierLabelStyle;
+  label: string;
+  description: string;
+}
+
+/** 左侧档位艺术字 5 种可选方案（均使用纯 CSS，兼容 html-to-image 2x PNG 导图） */
+export const TIER_LABEL_STYLES: readonly TierStyleOption[] = [
+  {
+    id: "esports-italic",
+    label: "电竞斜切体",
+    description: "加粗斜切 + 斜向切光底纹 + 锐利阴影，年度影游榜张力十足（默认）",
+  },
+  {
+    id: "cinema-bold",
+    label: "影院海报黑",
+    description: "特粗现代黑体 + 柔和立体投影 + 细腻内高光边，经典百搭",
+  },
+  {
+    id: "variety-stroke",
+    label: "综艺描边体",
+    description: "高辨识度粗字 + 8 向深色外描边 + 硬朗双层立体影，爆款梗感最强",
+  },
+  {
+    id: "editorial-serif",
+    label: "烫金印章体",
+    description: "典雅粗衬线体 + 上下对称细线，电影影单文艺质感",
+  },
+  {
+    id: "emboss-glow",
+    label: "浮雕光晕体",
+    description: "粗体柔光浮雕投影 + 背后超大水印底字，层次精致",
+  },
+] as const;
+
+export const DEFAULT_TIER_STYLE: TierLabelStyle = "esports-italic";
+
 export const ASPECT_RATIO_LABELS: Record<CardAspectRatio, string> = {
   "2:3": "2:3 海报",
   "16:9": "16:9 横图",
@@ -111,6 +149,7 @@ export function createBoard(
     mode,
     aspectRatio: preset.defaultAspectRatio,
     showTitles: true,
+    tierStyle: DEFAULT_TIER_STYLE,
     tiers: createDefaultTierRows(),
     unrankedIds: [],
     items: {},

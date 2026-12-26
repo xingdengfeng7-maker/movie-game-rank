@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ImagePlus, Trash2, X } from "lucide-react";
 import type { RankItem, TierRow } from "@/types/rank";
 import { compressImageFileToDataUrl } from "@/lib/image";
-import { cn, getContrastTextColor } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface ItemEditModalProps {
   item: RankItem | null;
@@ -209,7 +209,8 @@ export function ItemEditModal({
                     )}
                     style={{
                       backgroundColor: tier.color,
-                      color: getContrastTextColor(tier.color),
+                      color: "#FFFFFF",
+                      textShadow: "0 1px 2px rgba(0,0,0,0.35)",
                     }}
                   >
                     {tier.label}

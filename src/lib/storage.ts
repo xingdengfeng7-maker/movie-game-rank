@@ -6,7 +6,9 @@ import type {
   RankItem,
   TemplatePackageType,
   ThemeMode,
+  TierLabelStyle,
 } from "@/types/rank";
+import { DEFAULT_TIER_STYLE, TIER_LABEL_STYLES } from "@/lib/presets";
 import { createId } from "@/lib/utils";
 
 const BOARDS_KEY = "mgr_boards_v1";
@@ -15,6 +17,9 @@ const THEME_KEY = "mgr_theme_v1";
 
 const VALID_MODES = new Set<BoardMode>(["movie", "game", "custom"]);
 const VALID_RATIOS = new Set<CardAspectRatio>(["2:3", "16:9", "3:4", "1:1"]);
+const VALID_TIER_STYLES = new Set<TierLabelStyle>(
+  TIER_LABEL_STYLES.map((option) => option.id),
+);
 
 export interface StudioState {
   boards: RankBoard[];
@@ -213,6 +218,11 @@ export function parseImportedPackage(rawText: string): {
     mode,
     aspectRatio,
     showTitles: typeof rawBoard.showTitles === "boolean" ? rawBoard.showTitles : true,
+    tierStyle:
+      typeof rawBoard.tierStyle === "string" &&
+      VALID_TIER_STYLES.has(rawBoard.tierStyle as TierLabelStyle)
+        ? (rawBoard.tierStyle as TierLabelStyle)
+        : DEFAULT_TIER_STYLE,
     tiers,
     unrankedIds,
     items,

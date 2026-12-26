@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy } from "@dnd-kit/sortable";
 import { ArrowDown, ArrowUp, Check, SlidersHorizontal, Trash2 } from "lucide-react";
-import type { CardAspectRatio, RankItem, TierRow } from "@/types/rank";
-import { TIER_COLOR_PALETTE } from "@/lib/presets";
-import { cn, getContrastTextColor } from "@/lib/utils";
+import type { CardAspectRatio, RankItem, TierLabelStyle, TierRow } from "@/types/rank";
+import { DEFAULT_TIER_STYLE, TIER_COLOR_PALETTE } from "@/lib/presets";
+import { cn } from "@/lib/utils";
 import { SortableWorkCard } from "@/components/WorkCard";
 
 interface TierRowCardProps {
@@ -14,6 +14,7 @@ interface TierRowCardProps {
   items: Record<string, RankItem>;
   aspectRatio: CardAspectRatio;
   showTitle: boolean;
+  tierStyle?: TierLabelStyle;
   index: number;
   totalTiers: number;
   onUpdateTier: (tierId: string, patch: Partial<Pick<TierRow, "label" | "color">>) => void;
@@ -24,11 +25,97 @@ interface TierRowCardProps {
   onRemoveItem: (itemId: string) => void;
 }
 
+function renderTierBadgeLabel(label: string, style: TierLabelStyle) {
+  switch (style) {
+    case "variety-stroke":
+      return (
+        <span
+          className="relative z-10 inline-block break-words pl-[0.05em] text-lg font-black leading-tight tracking-[0.05em] text-white sm:text-[21px]"
+          style={{
+            textShadow:
+              "-1.5px -1.5px 0 rgba(15,17,21,0.78), 1.5px -1.5px 0 rgba(15,17,21,0.78), -1.5px 1.5px 0 rgba(15,17,21,0.78), 1.5px 1.5px 0 rgba(15,17,21,0.78), 0 -1.5px 0 rgba(15,17,21,0.78), 0 1.5px 0 rgba(15,17,21,0.78), -1.5px 0 0 rgba(15,17,21,0.78), 1.5px 0 0 rgba(15,17,21,0.78), 0 3px 0 rgba(15,17,21,0.55)",
+          }}
+        >
+          {label}
+        </span>
+      );
+    case "editorial-serif":
+      return (
+        <span className="relative z-10 flex flex-col items-center justify-center gap-1.5">
+          <span aria-hidden="true" className="h-px w-7 bg-white/60" />
+          <span
+            className="inline-block break-words pl-[0.12em] text-lg font-bold leading-tight tracking-[0.12em] text-white sm:text-[20px]"
+            style={{
+              fontFamily:
+                '"Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif',
+              textShadow: "0 1px 4px rgba(0,0,0,0.34), 0 1px 1px rgba(0,0,0,0.28)",
+            }}
+          >
+            {label}
+          </span>
+          <span aria-hidden="true" className="h-px w-7 bg-white/60" />
+        </span>
+      );
+    case "esports-italic":
+      return (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/20"
+          />
+          <span
+            className="relative z-10 inline-block -skew-x-6 break-words pl-[0.04em] text-lg font-black leading-tight tracking-[0.04em] text-white sm:text-[21px]"
+            style={{
+              textShadow:
+                "2px 2px 0 rgba(0,0,0,0.38), 0 4px 10px rgba(0,0,0,0.28)",
+            }}
+          >
+            {label}
+          </span>
+        </>
+      );
+    case "emboss-glow":
+      return (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex select-none items-center justify-center text-[54px] font-black leading-none text-white/[0.16]"
+          >
+            {label.trim().slice(0, 1)}
+          </span>
+          <span
+            className="relative z-10 inline-block break-words pl-[0.08em] text-lg font-extrabold leading-tight tracking-[0.08em] text-white sm:text-[19px]"
+            style={{
+              textShadow:
+                "0 0 14px rgba(255,255,255,0.42), 0 2px 5px rgba(0,0,0,0.46)",
+            }}
+          >
+            {label}
+          </span>
+        </>
+      );
+    case "cinema-bold":
+    default:
+      return (
+        <span
+          className="relative z-10 inline-block break-words pl-[0.06em] text-lg font-black leading-tight tracking-[0.06em] text-white sm:text-xl"
+          style={{
+            textShadow:
+              "0 2px 6px rgba(0,0,0,0.36), 0 1px 1px rgba(0,0,0,0.32)",
+          }}
+        >
+          {label}
+        </span>
+      );
+  }
+}
+
 export function TierRowCard({
   tier,
   items,
   aspectRatio,
   showTitle,
+  tierStyle = DEFAULT_TIER_STYLE,
   index,
   totalTiers,
   onUpdateTier,
@@ -65,7 +152,6 @@ export function TierRowCard({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [editorOpen]);
 
-  const textColor = getContrastTextColor(tier.color);
   const tierItems = tier.itemIds
     .map((id) => items[id])
     .filter((item): item is RankItem => Boolean(item));
@@ -88,21 +174,23 @@ export function TierRowCard({
         isOver && "bg-surface-elevated/70",
       )}
     >
-      {/* 左侧档位色块标签 */}
+      {/* 左侧档位色块标签：纯白文字 + 绝对居中 + 5 种艺术字样式 */}
       <div className="relative w-20 shrink-0 sm:w-24">
         <button
           type="button"
           onClick={() => setEditorOpen((v) => !v)}
           title="点击自定义档位名称、颜色与顺序"
-          className="flex h-full w-full flex-col items-center justify-center px-2.5 py-3 text-center transition-opacity hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
-          style={{ backgroundColor: tier.color, color: textColor }}
+          className={cn(
+            "relative flex h-full w-full items-center justify-center overflow-hidden px-2 py-3 text-center transition-opacity hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80",
+            tierStyle === "cinema-bold" &&
+              "shadow-[inset_0_1px_0_rgba(255,255,255,0.2),inset_0_-1px_0_rgba(0,0,0,0.12)]",
+          )}
+          style={{ backgroundColor: tier.color, color: "#FFFFFF" }}
         >
-          <span className="break-words text-base font-extrabold leading-tight tracking-wide sm:text-lg">
-            {tier.label}
-          </span>
+          {renderTierBadgeLabel(tier.label, tierStyle)}
           <span
             data-export-ignore="true"
-            className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-medium opacity-0 transition-opacity group-hover/row:opacity-80"
+            className="pointer-events-none absolute inset-x-0 bottom-1.5 z-20 flex items-center justify-center gap-0.5 text-[10px] font-medium text-white/90 opacity-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)] transition-opacity group-hover/row:opacity-90"
           >
             <SlidersHorizontal className="h-2.5 w-2.5" />
             调整

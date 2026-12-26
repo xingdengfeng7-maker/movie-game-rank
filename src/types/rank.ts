@@ -7,6 +7,14 @@ export type CardAspectRatio = "2:3" | "16:9" | "3:4" | "1:1";
 /** 界面主题模式 */
 export type ThemeMode = "dark" | "light";
 
+/** 左侧档位艺术字风格 */
+export type TierLabelStyle =
+  | "cinema-bold"
+  | "variety-stroke"
+  | "editorial-serif"
+  | "esports-italic"
+  | "emboss-glow";
+
 /** 单个作品来源 */
 export type RankItemSource = "local" | "paste" | "tmdb" | "steam" | "rawg" | "demo";
 
@@ -43,6 +51,8 @@ export interface RankBoard {
   mode: BoardMode;
   aspectRatio: CardAspectRatio;
   showTitles: boolean;
+  /** 档位标签艺术字风格（可选，向后兼容旧备份，默认 cinema-bold） */
+  tierStyle?: TierLabelStyle;
   tiers: TierRow[];
   unrankedIds: string[];
   items: Record<string, RankItem>;

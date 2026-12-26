@@ -18,18 +18,21 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { CheckCircle2, Info, Plus } from "lucide-react";
+import { CheckCircle2, Info, Plus, Type } from "lucide-react";
 import type {
   BoardMode,
   CardAspectRatio,
   RankBoard,
   RankItem,
   ThemeMode,
+  TierLabelStyle,
   TierRow,
 } from "@/types/rank";
 import {
+  DEFAULT_TIER_STYLE,
   MODE_PRESETS,
   TIER_COLOR_PALETTE,
+  TIER_LABEL_STYLES,
   buildTemplatePackage,
   createBoard,
 } from "@/lib/presets";
@@ -719,6 +722,11 @@ export function RankStudio() {
   const editingContainerId = editingItemId
     ? findContainerOfItem(activeBoard, editingItemId)
     : null;
+  const currentTierStyle: TierLabelStyle =
+    activeBoard.tierStyle ?? DEFAULT_TIER_STYLE;
+  const currentTierStyleOption =
+    TIER_LABEL_STYLES.find((opt) => opt.id === currentTierStyle) ??
+    TIER_LABEL_STYLES[0];
 
   return (
     <div className="min-h-screen bg-canvas text-foreground transition-colors">
@@ -759,6 +767,46 @@ export function RankStudio() {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveDragId(null)}
         >
+          {/* 档位艺术字风格实时预览条（导出时自动隐藏） */}
+          <div
+            data-export-ignore="true"
+            className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium text-muted">
+                <Type className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                档位字体：
+              </span>
+              {TIER_LABEL_STYLES.map((opt) => {
+                const active = opt.id === currentTierStyle;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      updateActiveBoard((b) => ({
+                        ...b,
+                        tierStyle: opt.id,
+                        updatedAt: new Date().toISOString(),
+                      }))
+                    }
+                    className={cn(
+                      "whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                      active
+                        ? "bg-foreground text-canvas shadow-sm"
+                        : "bg-surface-elevated text-muted hover:text-foreground",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="hidden text-[11px] text-muted xl:block">
+              {currentTierStyleOption.description}
+            </p>
+          </div>
+
           {/* 可导出的净版榜单主体 */}
           <div
             ref={exportRef}
@@ -851,6 +899,7 @@ export function RankStudio() {
                     items={activeBoard.items}
                     aspectRatio={activeBoard.aspectRatio}
                     showTitle={activeBoard.showTitles}
+                    tierStyle={currentTierStyle}
                     index={idx}
                     totalTiers={activeBoard.tiers.length}
                     onUpdateTier={handleUpdateTier}
