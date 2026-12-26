@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { DEMO_DISTRIBUTION } from "../src/lib/demo-data";
 
 test("大规模榜单（10 / 30 / 60 / 100 项）渲染、持久化、撤销与安全导出稳定", async ({ page }) => {
   test.setTimeout(60000);
@@ -7,7 +8,9 @@ test("大规模榜单（10 / 30 / 60 / 100 项）渲染、持久化、撤销与�
   page.on("pageerror", (e) => errors.push(e.message));
 
   await page.goto("/");
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(
+    `已排 ${DEMO_DISTRIBUTION.rankedCount} / ${DEMO_DISTRIBUTION.totalCount}`,
+  );
 
   const tinySvg = (idx: number) =>
     `data:image/svg+xml;base64,${Buffer.from(

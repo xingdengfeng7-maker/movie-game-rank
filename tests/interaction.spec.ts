@@ -1,10 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { DEMO_DISTRIBUTION } from "../src/lib/demo-data";
 
+const R = DEMO_DISTRIBUTION.rankedCount;
+const T = DEMO_DISTRIBUTION.totalCount;
+const T2 = DEMO_DISTRIBUTION.tierCounts[2];
 const pool = (p: Page) => p.getByRole("region", { name: "待排作品池" });
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
 });
 
 test("固定待排池按密度、建卡、确认条和折叠高度留白，平板入口可用", async ({ page }) => {
@@ -27,18 +31,18 @@ test("固定待排池按密度、建卡、确认条和折叠高度留白，平�
   for (const viewport of [{ width: 1280, height: 720 }, { width: 768, height: 1024 }]) {
     await page.setViewportSize(viewport);
     await checkBottom();
-    await pool(page).getByText("手动建卡").click();
+    await pool(page).getByRole("button", { name: "手动建卡" }).click();
     await checkBottom();
-    await pool(page).getByText("删除待排作品").click();
+    await pool(page).getByRole("button", { name: "删除待排作品" }).click();
     await checkBottom();
-    await pool(page).getByText("删除待排作品").click();
-    await pool(page).getByText("手动建卡").click();
+    await pool(page).getByRole("button", { name: "删除待排作品" }).click();
+    await pool(page).getByRole("button", { name: "手动建卡" }).click();
     await page.getByRole("button", { name: "收起待排池" }).click();
     await checkBottom();
     await page.getByRole("button", { name: "展开待排池" }).click();
   }
   await page.getByRole("button", { name: "全部退回待排池" }).click();
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 0 / 8");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 0 / ${T}`);
 });
 
 test("搜索按来源与作品 ID 去重，确认后再加一份且统计准确", async ({ page }) => {
@@ -64,7 +68,7 @@ test("搜索按来源与作品 ID 去重，确认后再加一份且统计准确"
   await expect(page.getByText("完成（已加 1）")).toBeVisible();
   await choices.first().click();
   await expect(page.getByText("再次添加")).toBeVisible();
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 9");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T + 1}`);
   await page.getByText("取消", { exact: true }).click();
   await choices.last().click();
   await page.getByText("完成（已加 2）").click();
@@ -110,7 +114,7 @@ test.describe("手机触摸操作", () => {
         await page.touchscreen.tap(r.x + r.width - 15, r.y + 15);
         await expect(page.getByRole("dialog", { name: "编辑作品" })).toBeVisible();
         await page.getByRole("dialog").getByText("取消", { exact: true }).tap();
-        await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
+        await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
       }
       await page.getByRole("button", { name: "关闭待排池" }).tap();
     }
@@ -131,9 +135,9 @@ test.describe("手机触摸操作", () => {
 
   test("普通滑动只滚动页面", async ({ page }) => {
     const source = page.locator('[data-tier-label="人上人"] [data-item-id]');
-    await swipe(page, source, false);
+    await swipe(page, source.first(), false);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
-    await expect(source).toHaveCount(1);
+    await expect(source).toHaveCount(T2);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });

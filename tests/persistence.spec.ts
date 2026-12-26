@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { DEMO_DISTRIBUTION } from "../src/lib/demo-data";
 
 const saved = (p: Page) => p.locator("header [role=status]").filter({ hasText: "已保存" });
 const manager = (p: Page) => p.getByRole("button", { name: "管理或切换年度榜单" });
@@ -72,7 +73,7 @@ test("旧版数组迁移遇到写入中断时整笔回滚，重读可恢复原�
   await expect(page.locator("header [role=alert]")).toBeVisible();
   await page.getByText("重试读取").click();
   await expect(title(page)).toHaveText("历史榜单");
-  await expect(page.locator("main img")).toHaveCount(8);
+  await expect(page.locator("main img")).toHaveCount(DEMO_DISTRIBUTION.totalCount);
   await rename(page, "迁移后编辑");
   await expect(saved(page)).toBeVisible();
   await page.reload();

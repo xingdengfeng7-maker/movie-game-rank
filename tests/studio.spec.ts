@@ -1,15 +1,21 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { DEMO_DISTRIBUTION } from "../src/lib/demo-data";
 
 const errors = new WeakMap<Page, string[]>();
 const currentYear = new Date().getFullYear();
+const R = DEMO_DISTRIBUTION.rankedCount;
+const U = DEMO_DISTRIBUTION.unrankedCount;
+const T = DEMO_DISTRIBUTION.totalCount;
+const T0 = DEMO_DISTRIBUTION.tierCounts[0];
+const T4 = DEMO_DISTRIBUTION.tierCounts[4];
 
 test.beforeEach(async ({ page }) => {
   const messages: string[] = [];
   errors.set(page, messages);
   page.on("pageerror", (error) => messages.push(error.message));
   await page.goto("/");
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
 });
 
 test.afterEach(({ page }) => {
@@ -27,7 +33,7 @@ async function drag(page: Page, from: Locator, to: Locator, cancel = false) {
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 24 });
   if (cancel) await page.keyboard.press("Escape");
   await page.mouse.up();
-  await expect(page.locator("main img")).toHaveCount(8);
+  await expect(page.locator("main img")).toHaveCount(T);
 }
 
 test("拖过多档只撤销一次，支持同档排序、重做和取消", async ({ page }) => {
@@ -39,16 +45,16 @@ test("拖过多档只撤销一次，支持同档排序、重做和取消", async
   await expect(card.locator("img")).toHaveAttribute("alt", "胶片旅人");
 
   await drag(page, card, first);
-  await expect(first.locator("img")).toHaveCount(3);
+  await expect(first.locator("img")).toHaveCount(T0 + 1);
   await expect(first.getByAltText("胶片旅人")).toBeVisible();
 
   await page.keyboard.press("Control+z");
-  await expect(first.locator("img")).toHaveCount(2);
+  await expect(first.locator("img")).toHaveCount(T0);
   await expect(card.locator("img")).toHaveAttribute("alt", "胶片旅人");
 
   await page.keyboard.press("Control+y");
   const cards = first.locator("[data-item-id]");
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(T0 + 1);
   await drag(page, cards.last(), cards.first());
   await expect(cards.first().locator("img")).toHaveAttribute("alt", "胶片旅人");
 
@@ -166,7 +172,7 @@ test("中文搜索连续添加、裁剪、归档，2x PNG 不含编辑控件与�
   await dialog.getByText("拉完了", { exact: true }).click();
   await dialog.getByText("保存修改").click();
 
-  const cover = page.locator('[data-tier-label="拉完了"] img');
+  const cover = page.locator('[data-tier-label="拉完了"] img').last();
   await expect(cover).toBeVisible();
   const rect = (await cover.boundingBox())!;
   const board = (await page.locator("main section").first().locator("..").boundingBox())!;
@@ -235,7 +241,7 @@ test("完整备份保留备注，模板包隐私选项移除备注与重置副�
   expect(hasNoteInTpl).toBe(false);
   expect(tplPkg.board.subtitle).not.toBe("含有个人主观评价的副标题");
   // 当前正在编辑的榜单未被改动
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
 
   // 3) 兼容旧版缺省 tierStyle / cardDensity 并拒绝非法外链
   delete fullPkg.board.tierStyle;
@@ -247,7 +253,7 @@ test("完整备份保留备注，模板包隐私选项移除备注与重置副�
     buffer: Buffer.from(JSON.stringify(fullPkg)),
   });
   await expect(page.locator("h1")).toHaveText("旧版备份");
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
 
   fullPkg.board.items[Object.keys(fullPkg.board.items)[0]].coverUrl = "https://example.org/test.png";
   await input.setInputFiles({
@@ -264,24 +270,24 @@ test("全部退回待排池可撤销，删除待排作品与删除榜单均有�
 
   await expect(clearRankedBtn).toBeEnabled();
   await clearRankedBtn.click();
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 0 / 8");
-  await expect(pool.locator("[data-item-id]")).toHaveCount(8);
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 0 / ${T}`);
+  await expect(pool.locator("[data-item-id]")).toHaveCount(T);
   await expect(clearRankedBtn).toBeDisabled();
 
   await page.keyboard.press("Control+z");
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
-  await expect(pool.locator("[data-item-id]")).toHaveCount(3);
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
+  await expect(pool.locator("[data-item-id]")).toHaveCount(U);
 
   // 删除待排作品需要确认（显示具体数量）
   await pool.getByRole("button", { name: "删除待排作品" }).click();
   await expect(pool.getByText(/确认删除待排池中的/)).toBeVisible();
-  await pool.getByRole("button", { name: "确认删除 3 项" }).click();
+  await pool.getByRole("button", { name: `确认删除 ${U} 项` }).click();
   await expect(pool.locator("[data-item-id]")).toHaveCount(0);
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 5");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${R}`);
 
   // 撤销恢复待排作品
   await page.keyboard.press("Control+z");
-  await expect(pool.locator("[data-item-id]")).toHaveCount(3);
+  await expect(pool.locator("[data-item-id]")).toHaveCount(U);
 
   // 删除榜单两步确认且提示不可撤销
   await page.getByRole("button", { name: "管理或切换年度榜单" }).click();
@@ -338,7 +344,7 @@ test("外观设置切换不影响拖拽，待排池折叠展开正常", async ({
   const pool = page.getByRole("region", { name: "待排作品池" });
   const target = page.locator('[data-tier-label="拉完了"]');
   await drag(page, pool.locator("[data-item-id]").first(), target);
-  await expect(target.locator("img")).toHaveCount(1);
+  await expect(target.locator("img")).toHaveCount(T4 + 1);
 });
 
 test("IndexedDB 写入失败时显示持续可见提醒及重试/导出入口", async ({ page }) => {
@@ -356,7 +362,7 @@ test("IndexedDB 写入失败时显示持续可见提醒及重试/导出入口", 
   });
 
   await page.goto("/");
-  await expect(page.getByTestId("ranked-counter")).toHaveText("已排 5 / 8");
+  await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
   await page.evaluate(() => {
     (window as unknown as { __failIdb?: boolean }).__failIdb = true;
   });
