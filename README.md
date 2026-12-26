@@ -2,9 +2,9 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app) · 本地版本已完成 Stage 7.5，包含 39 项 Playwright 测试。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app)（注：线上部署版本与本地候选未同步核验） · 当前本地版本处于 **Stage 8 发布候选（未发布）**：已完成 39 项 Playwright 回归、桌面 Chrome / Edge 核验与开源文档整理，iOS Safari 与 Android Chrome 真机待补验。
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank&env=TMDB_API_KEY&envDescription=Optional%20TMDB%20API%20Key%20for%20online%20movie%20search&envLink=https%3A%2F%2Fwww.themoviedb.org%2Fsettings%2Fapi)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank)
 
 ## 界面与导出效果
 
@@ -33,7 +33,7 @@
 - **安全备份与隐私分享模板包**：区分 `full-board`（完整保留排名、备注与副标题）和 `template-pack`（导出时默认移除个人备注、打乱顺序并重置副标题，不修改当前榜单）。
 - **清晰的操作分层**：「全部退回待排池」（单次点击可撤销）与「删除待排作品 / 删除榜单」（明确数量与二次确认）严格区分。
 - **封面录入**：
-  - 本地批量拖图 + `Ctrl+V` 粘贴截图 + `react-easy-crop` 轻量裁图（支持重置）；
+  - 支持批量选择本地图片、将图片文件直接拖入待排池上传、`Ctrl+V` 粘贴截图，以及 `react-easy-crop` 轻量裁图（支持重置）；卡片在档位与待排池之间的排序基于 `@dnd-kit` 实现，与文件拖入上传彼此独立；
   - Bangumi + Steam 免 Key 双引擎中文搜游戏（支持「星际拓荒」等中文别名自动桥接 Steam 竖版超清封面，并覆盖 Switch / PS5 主机独占作品，支持连续添加与重复标记）；
   - TMDB 可选 API Key 中文搜电影（服务端统一配置，访客免填 Key）；
   - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。
@@ -45,6 +45,8 @@
 
 ## 本地存档与多标签页
 
+所有榜单与封面图片均保存在**当前浏览器的 IndexedDB** 中，不会上传到任何服务端。受浏览器同源策略限制，不同域名、不同浏览器或无痕模式之间存档互不共享；**清除站点数据或浏览器缓存会导致本地存档丢失**，建议定期使用「备份 / 模板 → 导出完整备份 JSON」留存档案。
+
 首次打开新版时，浏览器会在同一个 IndexedDB 事务内将旧版整组存档迁移为按榜单存储。迁移失败会回滚。新旧版本的 JSON 备份格式保持兼容。升级时请刷新其他已打开的旧版页面。若要回退到旧版应用，请提前逐榜导出完整备份，旧版不能直接读取新版的本地索引。
 
 - **读取失败**时，示例榜单只在本页临时使用。若在临时榜单上做了修改，请先导出完整备份，再点「重试读取」重新载入。
@@ -54,11 +56,21 @@
 
 ## 本地开发
 
-环境要求：Node.js 20+（推荐 LTS）。
+环境要求：Node.js 20+（推荐 LTS）。仓库已包含 `package-lock.json`，首次复现推荐使用 `npm ci` 进行确定性安装。
+
+**macOS / Linux：**
 
 ```bash
-npm install
+npm ci                       # 或 npm install
 cp .env.example .env.local   # 可选：填写 TMDB_API_KEY
+npm run dev
+```
+
+**Windows PowerShell：**
+
+```powershell
+npm ci                       # 或 npm install
+Copy-Item .env.example .env.local   # 可选：填写 TMDB_API_KEY
 npm run dev
 ```
 
@@ -90,23 +102,24 @@ Playwright 会在本机 3210 端口启动生产构建。默认测试使用固定
 
 详见 [`.env.example`](./.env.example)：
 
-| 变量名 | 是否必需 | 说明 |
+| 变量名 | 是否必需 | 当前代码状态与说明 |
 | --- | --- | --- |
-| `TMDB_API_KEY` | 可选 | 免费 TMDB API Key，用于在线搜电影；未配置时优雅降级为本地上传/粘贴 |
-| `RAWG_API_KEY` | 可选 | 预留，当前游戏搜索只使用 Steam，无需 Key |
-| `NEXT_PUBLIC_SITE_URL` | 可选 | 站点访问地址，本地默认 `http://localhost:3000` |
+| `TMDB_API_KEY` | 可选 | 当前**唯一实际读取**的环境变量，用于服务端 `/api/search/movie` 在线搜电影；未配置时返回 HTTP 503 并优雅降级为本地上传/粘贴 |
+| `RAWG_API_KEY` | 预留（未读取） | 当前代码未使用。游戏搜索已默认采用 **Bangumi + Steam 免 Key 双引擎** |
+| `NEXT_PUBLIC_SITE_URL` | 预留（未读取） | 当前代码未使用，预留作站点基础地址配置 |
 
 ## 一键部署到 Vercel（免费）
 
 1. 将本仓库推送或 Fork 到你的 GitHub 账号；
-2. 登录 [Vercel](https://vercel.com)，点击 **Add New Project** 导入仓库；
-3. 按需在 Environment Variables 中填入 `TMDB_API_KEY`（可选）；
+2. 点击上方「Deploy with Vercel」按钮（已移除必填环境变量参数，免填 Key 即可直接部署），或在 [Vercel](https://vercel.com) 中选择 **Add New Project** 导入仓库；
+3. 如需开启在线电影搜索，可在部署后前往 **Project Settings → Environment Variables** 填入 `TMDB_API_KEY`（可选）并重新部署；
 4. 点击 **Deploy**，即可获得可公开分享的 HTTPS 网址。
 
-## 协作开发规范
+## 协作开发与贡献指引
 
-本项目由 **Antigravity × Codex** 分阶段协作开发，完整架构红线、视觉令牌与阶段划分请先阅读 [`AGENTS.md`](./AGENTS.md)。
+本项目由 **Antigravity × Codex** 分阶段协作开发。架构红线、视觉令牌与阶段记录见 [`AGENTS.md`](./AGENTS.md)，本地提交与 PR 规范见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
 
-## 开源许可
+## 开源许可与素材声明
 
-[MIT License](./LICENSE) © 2026 九龙浦 (`xingdengfeng7-maker`)
+- 项目源代码与内置原创几何插画 SVG 示例榜单采用 [MIT License](./LICENSE) © 2026 九龙浦 (`xingdengfeng7-maker`)。
+- 通过在线搜索获取或由用户自行上传/粘贴的第三方电影海报、游戏封面等素材，其版权归原权利人所有，本项目不提供也不转移其版权。
