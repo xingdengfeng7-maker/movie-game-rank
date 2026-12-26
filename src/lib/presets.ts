@@ -2,6 +2,8 @@ import type {
   BoardMode,
   CardAspectRatio,
   RankBoard,
+  TemplatePackage,
+  TemplatePackageType,
   TierRow,
 } from "@/types/rank";
 import { createId } from "@/lib/utils";
@@ -28,6 +30,20 @@ export const DEFAULT_TIERS: readonly TierPreset[] = [
   { label: "人上人", color: "#EAB308" },
   { label: "NPC", color: "#22C55E" },
   { label: "拉完了", color: "#64748B" },
+] as const;
+
+/** 档位色板（10 个克制、高辨识度的画廊色） */
+export const TIER_COLOR_PALETTE: readonly string[] = [
+  "#EF4444",
+  "#F97316",
+  "#EAB308",
+  "#22C55E",
+  "#64748B",
+  "#06B6D4",
+  "#3B82F6",
+  "#6366F1",
+  "#A855F7",
+  "#EC4899",
 ] as const;
 
 /** 电影 / 游戏 / 自定义三模式预设 */
@@ -100,5 +116,44 @@ export function createBoard(
     items: {},
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+/**
+ * 构建导出用的 JSON 数据包：
+ * - full-board：完整保留档位内排名与作品
+ * - template-pack：清空所有档位内排名，将全部作品放入待排池，方便他人一键开排
+ */
+export function buildTemplatePackage(
+  board: RankBoard,
+  type: TemplatePackageType,
+): TemplatePackage {
+  const cloned: RankBoard = JSON.parse(JSON.stringify(board));
+  if (type === "template-pack") {
+    const allIds: string[] = [];
+    const seen = new Set<string>();
+    for (const tier of cloned.tiers) {
+      for (const id of tier.itemIds) {
+        if (!seen.has(id) && cloned.items[id]) {
+          seen.add(id);
+          allIds.push(id);
+        }
+      }
+      tier.itemIds = [];
+    }
+    for (const id of cloned.unrankedIds) {
+      if (!seen.has(id) && cloned.items[id]) {
+        seen.add(id);
+        allIds.push(id);
+      }
+    }
+    cloned.unrankedIds = allIds;
+  }
+
+  return {
+    schemaVersion: 1,
+    type,
+    exportedAt: new Date().toISOString(),
+    board: cloned,
   };
 }
