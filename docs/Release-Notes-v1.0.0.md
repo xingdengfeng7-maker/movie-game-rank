@@ -1,6 +1,8 @@
-# Release Notes 草稿 — v1.0.0（建议当前先以 `v1.0.0-rc.1` 推进真机补验）
+# 从夯到拉 v1.0.0 正式版
 
-> **状态声明**：当前尚未正式创建 `v1.0.0` 标签或发布公开 GitHub Release。桌面多引擎回归、Stage 9.6 导出压测与开源资料已就绪；实体 iPhone Safari 与低性能 Android 真机保存/重开验证待完成。
+[在线使用](https://movie-game-rank.vercel.app) · [项目主页](https://github.com/xingdengfeng7-maker/movie-game-rank)
+
+本次正式发布以桌面端为核心。Chrome、Edge 及 Playwright Firefox、WebKit 已通过回归，百张独立封面的导出测试通过。实体 iPhone Safari 与低性能 Android Chrome 尚未实测。
 
 ## 项目介绍
 
@@ -22,7 +24,6 @@
 
 - 提供独立移动端顶栏、底部快捷栏、抽屉式待排池及低高度横屏（如 `568×320`）适配。
 - 窄屏顶栏提供保存中转圈与已保存绿勾提示，「更多操作」菜单同步显示文字保存状态。
-- **当前限制**：桌面 Chrome / Edge 与 Playwright WebKit / Firefox 已通过自动化回归，但**实体 iPhone Safari 与低性能 Android Chrome 的真实相册保存/重开 PNG 验收尚未完成**。
 
 ## 数据隐私与本地存储
 
@@ -33,7 +34,7 @@
 
 ## 已知问题与限制
 
-1. 物理 iPhone Safari 与低性能 Android 真机保存/重开及首张 100 项耗时待实测确认。
+1. 尚未在实体 iPhone Safari 和低性能 Android Chrome 上验证 PNG 保存、重新打开及百图首次导出耗时。
 2. 极端超大画布触发 `6400×12000` / 4800 万像素上限时会自动降级倍率并提示；若 `1×` 仍超限，请隐藏空档位或改用紧凑分享。
 3. 回退到旧版应用前，必须先逐榜导出完整备份 JSON（旧版不能直接读取新版 IndexedDB 按榜单索引）。
 4. `npm ci` 时仍存在 ESLint 8 相关开发工具弃用提示（当前生产与全量 `npm audit` 均为 `0 vulnerabilities`）。
@@ -41,7 +42,7 @@
 ## 快速开始
 
 ```bash
-git clone https://github.com/xingdengfeng7-maker/movie-game-rank.git
+git clone --branch v1.0.0 https://github.com/xingdengfeng7-maker/movie-game-rank.git
 cd movie-game-rank
 npm ci
 # 可选：cp .env.example .env.local （Windows PowerShell: Copy-Item .env.example .env.local）

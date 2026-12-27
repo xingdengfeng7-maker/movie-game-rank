@@ -2,9 +2,9 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 与 [Conventional Commits](https://www.conventionalcommits.org/) 规范。
 
-## [Unreleased] — v1.0.0-rc.1（发布候选）
+## [v1.0.0](https://github.com/xingdengfeng7-maker/movie-game-rank/releases/tag/v1.0.0) — 2026-12-28
 
-> 当前为发布候选阶段：桌面 Chrome / Edge、Playwright WebKit / Firefox 与隔离构建回归已通过；实体 iPhone Safari 与低性能 Android 真机保存/重开验收完成后，再评估正式发布 `v1.0.0`。
+> 首个正式版以桌面端为核心。Chrome、Edge 和 Playwright Firefox、WebKit 已通过回归。实体 iPhone Safari 与低性能 Android Chrome 尚未实测，手机上的 PNG 保存和重开效果仍需验证。
 
 ### 新增功能（Added）
 - **双模式 + 自定义工作台**：电影、游戏（默认 `2:3` 竖版封面）与自定义（默认 `1:1` 方图）三种模式，支持 `16:9` / `3:4` 切换与紧凑 / 标准 / 宽松三档密度。

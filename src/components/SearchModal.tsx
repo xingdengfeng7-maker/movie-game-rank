@@ -468,6 +468,11 @@ export function SearchModal({
           >
             {addedIds.length > 0 ? `完成（已加 ${addedIds.length}）` : "关闭"}
           </button>
+          {kind === "movie" && (
+            <p lang="en" className="w-full text-[11px] leading-snug text-muted">
+              This product uses the TMDB API but is not endorsed or certified by TMDB.
+            </p>
+          )}
         </div>
       </div>
     </dialog>

@@ -2,7 +2,9 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app)（注：当前线上部署尚未同步至最新候选版本） · 当前版本状态：**`v1.0.0-rc.1` 发布候选**（桌面多引擎与 WebKit 位图回归已完成，实体 iPhone Safari 与低性能 Android 真机保存/重开待补验）。
+> [在线体验](https://movie-game-rank.vercel.app) · [**v1.0.0 正式版**](https://github.com/xingdengfeng7-maker/movie-game-rank/releases/tag/v1.0.0)
+>
+> 本版以桌面端为核心，已通过 Chrome、Edge 和 Playwright Firefox、WebKit 回归。实体 iPhone Safari 与低性能 Android Chrome 尚未实测。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank)
 
@@ -107,6 +109,8 @@ CI 使用 Node.js 24、`npm ci` 和独立 ESLint CLI，并通过 `npm audit --om
 
 启用 TMDB 并对外提供服务前，请按 [TMDB 要求](https://developer.themoviedb.org/docs/faq) 在关于或致谢区域展示其官方标志与声明。未配置密钥时可使用本地上传和粘贴。
 
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## 环境变量说明（可选）
 
 详见 [`.env.example`](./.env.example)：
@@ -135,7 +139,7 @@ CI 使用 Node.js 24、`npm ci` 和独立 ESLint CLI，并通过 `npm audit --om
 
 - 架构红线、视觉令牌与阶段记录见 [`AGENTS.md`](./AGENTS.md)。
 - 变更记录见 [`CHANGELOG.md`](./CHANGELOG.md)，安全边界与漏洞反馈见 [`SECURITY.md`](./SECURITY.md)，贡献规范见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
-- 发布说明草稿见 [`docs/Release-Notes-v1.0.0.md`](./docs/Release-Notes-v1.0.0.md)，真机补验步骤见 [`docs/Stage10-Device-Checklist.md`](./docs/Stage10-Device-Checklist.md)。
+- 查看 [v1.0.0 发布说明](./docs/Release-Notes-v1.0.0.md)和[可选的手机真机测试步骤](./docs/Stage10-Device-Checklist.md)。
 
 ## 开源许可与素材声明
 
