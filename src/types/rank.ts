@@ -4,6 +4,9 @@ export type BoardMode = "movie" | "game" | "custom";
 /** 卡片封面比例 */
 export type CardAspectRatio = "2:3" | "16:9" | "3:4" | "1:1";
 
+/** 卡片排列密度 */
+export type CardDensity = "compact" | "standard" | "comfortable";
+
 /** 界面主题模式 */
 export type ThemeMode = "dark" | "light";
 
@@ -60,6 +63,10 @@ export interface RankBoard {
   showTitles: boolean;
   /** 档位标签艺术字风格（可选，向后兼容旧备份，默认 esports-italic） */
   tierStyle?: TierLabelStyle;
+  /** 卡片密度（可选，向后兼容旧备份，默认 compact） */
+  cardDensity?: CardDensity;
+  /** 是否为初始示例榜单（可选，向后兼容旧备份） */
+  isDemo?: boolean;
   tiers: TierRow[];
   unrankedIds: string[];
   items: Record<string, RankItem>;
@@ -76,4 +83,11 @@ export interface TemplatePackage {
   type: TemplatePackageType;
   exportedAt: string;
   board: RankBoard;
+}
+
+/** 导出模板包时的隐私与整理选项 */
+export interface TemplateExportOptions {
+  stripNotes: boolean;
+  shuffleItems: boolean;
+  resetSubtitle: boolean;
 }

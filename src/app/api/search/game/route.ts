@@ -209,7 +209,7 @@ export async function GET(request: Request) {
   const allSteamApps: SteamAppItem[] = [...directSteamApps];
 
   // 中文搜索词在 Steam 常无直接记录（例如「星际拓荒」-> Outer Wilds），最多取 3 个原名桥接补查 Steam 高清竖版封面
-  if (isCjk && bangumiGames.length > 0) {
+  if (isCjk && steamSettled.status === "fulfilled" && bangumiGames.length > 0) {
     const bridgeNames: string[] = [];
     const seenBridge = new Set<string>();
     for (const bgm of bangumiGames) {
@@ -324,5 +324,16 @@ export async function GET(request: Request) {
     if (results.length >= 20) break;
   }
 
+  const unavailable = steamSettled.status === "rejected" ? "Steam"
+    : bangumiSettled.status === "rejected" ? "Bangumi" : null;
+  if (unavailable) {
+    return Response.json({
+      results,
+      code: "PARTIAL_RESULTS",
+      message: results.length
+        ? `${unavailable} 暂不可用，仅显示其他来源的结果。`
+        : `${unavailable} 暂不可用，其他来源没有匹配结果，请重试或使用本地传图。`,
+    } satisfies SearchResponse);
+  }
   return Response.json({ results } satisfies SearchResponse);
 }

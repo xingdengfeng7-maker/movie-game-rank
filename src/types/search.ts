@@ -10,6 +10,6 @@ export interface SearchResult {
 
 export interface SearchResponse {
   results: SearchResult[];
-  code?: "TMDB_NOT_CONFIGURED" | "INVALID_QUERY" | "UPSTREAM_ERROR";
+  code?: "PARTIAL_RESULTS" | "TMDB_NOT_CONFIGURED" | "INVALID_QUERY" | "UPSTREAM_ERROR";
   message?: string;
 }
