@@ -133,10 +133,10 @@ export function TopToolbar({
         <span
           role="status"
           title="正在自动保存至当前浏览器 IndexedDB"
-          className="hidden items-center gap-1 whitespace-nowrap text-[11px] text-muted xl:inline-flex"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-muted"
         >
           <Loader2 className="h-3 w-3 animate-spin" />
-          保存中
+          <span className="sr-only xl:not-sr-only">保存中</span>
         </span>
       );
     }
@@ -145,10 +145,10 @@ export function TopToolbar({
         <span
           role="status"
           title="所有更改已保存至当前浏览器（IndexedDB）"
-          className="hidden items-center gap-1 whitespace-nowrap text-[11px] text-muted/75 transition-opacity xl:inline-flex"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-muted/75 transition-opacity"
         >
           <Check className="h-3 w-3 text-emerald-500" />
-          已保存
+          <span className="sr-only xl:not-sr-only">已保存</span>
         </span>
       );
     }
@@ -174,18 +174,21 @@ export function TopToolbar({
         data-export-ignore="true"
         className="sticky top-0 z-30 border-b border-border bg-canvas/90 backdrop-blur-md"
       >
-        <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-[58px] sm:px-5">
+        <div className="mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-2 px-3 max-[359px]:gap-1 max-[359px]:px-2 sm:h-[58px] sm:px-5">
           {/* 左侧：品牌标识 + 榜单切换 */}
-          <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex min-w-0 items-center gap-2 max-[359px]:gap-1 sm:gap-2.5 md:shrink-0">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-500 text-xs font-black text-white shadow-sm">
               夯
             </span>
 
             <button
               type="button"
-              onClick={onOpenBoardManager}
+              onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true });
+                onOpenBoardManager();
+              }}
               aria-label="管理或切换年度榜单"
-              className="inline-flex max-w-[180px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated sm:max-w-none"
+              className="inline-flex min-w-0 max-w-[180px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-elevated max-[359px]:px-1.5 sm:max-w-none"
             >
               <ModeIcon className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
               <span className="truncate">
@@ -202,7 +205,10 @@ export function TopToolbar({
           <div className="hidden min-w-0 items-center gap-2 md:flex">
             <button
               type="button"
-              onClick={onOpenSearch}
+              onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true });
+                onOpenSearch();
+              }}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -256,7 +262,7 @@ export function TopToolbar({
           </div>
 
           {/* 右侧：操作与导出 */}
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5 max-[359px]:gap-1">
             {renderSaveIndicator()}
 
             <Tooltip label="将已排作品全部退回待排池（可 Ctrl+Z 撤销）">
@@ -560,6 +566,11 @@ export function TopToolbar({
         widthClass="w-64"
       >
         <div className="space-y-1.5 pb-1">
+          {saveStatus === "saved" || saveStatus === "saving" ? (
+            <p className="px-1 text-[11px] text-muted">
+              {saveStatus === "saved" ? "已保存至当前浏览器" : "正在保存至当前浏览器…"}
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"

@@ -31,10 +31,9 @@ export async function verifyImagesLoaded(root: HTMLElement): Promise<void> {
 
   await Promise.all(
     imgs.map(async (img) => {
-      if (img.complete && img.naturalWidth > 0) return;
       try {
         await img.decode();
-        if (img.naturalWidth <= 0) {
+        if (!img.naturalWidth || !img.naturalHeight) {
           failed.push(img.alt || "未命名作品");
         }
       } catch {
@@ -86,16 +85,162 @@ const EXPORT_STYLES = [
   "overflow-wrap", "word-break", "vertical-align", "appearance", "fill", "stroke", "stroke-width",
 ];
 
+// WebKit 的 foreignObject 在外层 SVG 已可绘制时，内部位图仍可能只有底色。
+// 保留原来的 DOM 排版和文字渲染，只把位图从 SVG 中拿出，直接绘制已解码的原图。
+function measureCovers(node: HTMLElement) {
+  const origin = node.getBoundingClientRect();
+  return Array.from(node.querySelectorAll("img"))
+    .filter(img => !img.closest('[data-export-ignore="true"]') && !img.src.startsWith("data:image/svg+xml"))
+    .map(img => {
+      const card = img.parentElement!;
+      const rect = img.getBoundingClientRect();
+      const style = getComputedStyle(card);
+      const radius = Math.max(0, parseFloat(style.borderTopLeftRadius) - card.clientLeft);
+      // 与 foreignObject 一致，先在逻辑像素网格上对齐卡片和居中裁剪，再放大。
+      const x = Math.round(rect.left - origin.left);
+      const y = Math.round(rect.top - origin.top);
+      const width = Math.round(rect.right - origin.left) - x;
+      const height = Math.round(rect.bottom - origin.top) - y;
+      if (!width || !height) throw new Error("无法测量封面尺寸，请重试。");
+      const ratio = Math.max(width / img.naturalWidth, height / img.naturalHeight);
+      const extraX = Math.round((img.naturalWidth * ratio - width) / 2);
+      const extraY = Math.round((img.naturalHeight * ratio - height) / 2);
+      const sw = width * img.naturalWidth / (width + extraX * 2);
+      const sh = height * img.naturalHeight / (height + extraY * 2);
+      return {
+        img, card, radius, width, height, x, y,
+        sx: (img.naturalWidth - sw) / 2, sy: (img.naturalHeight - sh) / 2, sw, sh,
+      };
+    });
+}
+
+type Cover = ReturnType<typeof measureCovers>[number];
+
+// 从实际画布逐卡抽取中心区域，对比绘制前后。纯色和透明图片允许与底色相同。
+function sampleCovers(canvas: HTMLCanvasElement, covers: Cover[], scale: number, source = false) {
+  const probe = document.createElement("canvas");
+  probe.width = covers.length * 6;
+  probe.height = 6;
+  const ctx = probe.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("无法校验封面，请降低清晰度重试。");
+  covers.forEach(({ img, x, y, width, height, sx, sy, sw, sh }, i) => {
+    if (source) {
+      ctx.drawImage(img, sx + sw / 8, sy + sh / 8, sw * 0.75, sh * 0.75, i * 6, 0, 6, 6);
+    } else {
+      ctx.drawImage(canvas, (x + width / 8) * scale, (y + height / 8) * scale,
+        width * scale * 0.75, height * scale * 0.75, i * 6, 0, 6, 6);
+    }
+  });
+  return ctx.getImageData(0, 0, probe.width, probe.height).data;
+}
+
+function checkCovers(canvas: HTMLCanvasElement, covers: Cover[], scale: number, before: Uint8ClampedArray) {
+  const after = sampleCovers(canvas, covers, scale);
+  const changed = new Set<number>();
+  for (let i = 0; i < after.length; i++) {
+    if (before[i] !== after[i]) changed.add(Math.floor(i / 24) % covers.length);
+  }
+  if (changed.size === covers.length) return;
+  const source = sampleCovers(canvas, covers, scale, true);
+  for (let i = 0; i < after.length; i += 4) {
+    const index = Math.floor(i / 24) % covers.length;
+    if (changed.has(index) || source[i + 3] < 32) continue;
+    if ([0, 1, 2].some(c => Math.abs(source[i + c] - after[i + c]) > 12)) {
+      throw new Error(`封面绘制失败（${covers[index].img.alt}），请降低清晰度重试。`);
+    }
+  }
+}
+
+// 限制同时持有的额外位图。直接解码本地文件字节，避免主线程逐张同步解码大图。
+async function decodeBitmap(img: HTMLImageElement): Promise<ImageBitmap | HTMLImageElement> {
+  const url = img.src;
+  if (typeof createImageBitmap !== "function" || !/^data:image\/(webp|png|jpeg);base64,/i.test(url)) return img;
+  try {
+    const fromBase64 = (Uint8Array as typeof Uint8Array & { fromBase64?: (s: string) => Uint8Array<ArrayBuffer> }).fromBase64;
+    const blob = fromBase64
+      ? new Blob([fromBase64(url.slice(url.indexOf(",") + 1))], { type: url.slice(5, url.indexOf(";")) })
+      : await (await fetch(url)).blob();
+    return await createImageBitmap(blob);
+  } catch {
+    // 部分浏览器支持 <img> 但不支持对应格式的 ImageBitmap。
+    return img;
+  }
+}
+
+async function paintCovers(canvas: HTMLCanvasElement, node: HTMLElement, covers: Cover[], scale: number) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("无法创建导出画布，请降低清晰度重试。");
+  const before = sampleCovers(canvas, covers, scale);
+  const { toSvg } = await import("html-to-image");
+  ctx.imageSmoothingQuality = "medium";
+  const batchSize = 6;
+  for (let start = 0; start < covers.length; start += batchSize) {
+    const batch = covers.slice(start, start + batchSize);
+    const images = await Promise.all(batch.map(({ img }) => decodeBitmap(img)));
+    try {
+      batch.forEach(({ x, y, width, height, radius, sx, sy, sw, sh }, i) => {
+        ctx.save();
+        ctx.scale(scale, scale);
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, radius);
+        ctx.clip();
+        ctx.drawImage(images[i], sx, sy, sw, sh, x, y, width, height);
+        ctx.restore();
+      });
+    } finally {
+      for (const image of images) if ("close" in image) image.close();
+    }
+    if (start % ITEMS_PER_SLICE === 0) await new Promise<void>(resolve => setTimeout(resolve, 0));
+  }
+  checkCovers(canvas, covers, scale, before);
+
+  // 复用原卡片的片名、渐变和备注图标。按批生成透明层，不再创建第二张全尺寸画布。
+  for (let start = 0; start < covers.length; start += ITEMS_PER_SLICE) {
+    const batch = covers.slice(start, start + ITEMS_PER_SLICE);
+    const top = Math.floor(Math.min(...batch.map(c => c.y)));
+    const bottom = Math.ceil(Math.max(...batch.map(c => c.y + c.height)));
+    const layer = document.createElement("div");
+    Object.assign(layer.style, {
+      position: "relative", width: node.offsetWidth + "px", height: bottom - top + "px",
+      fontFamily: getComputedStyle(node).fontFamily,
+    });
+    for (const { card, x, y, width, height, radius } of batch) {
+      const box = document.createElement("div");
+      Object.assign(box.style, {
+        position: "absolute", left: x + "px", top: y - top + "px", width: width + "px",
+        height: height + "px", overflow: "hidden", borderRadius: radius + "px",
+      });
+      for (const child of Array.from(card.children)) {
+        if (!child.matches('img, [data-export-ignore="true"]')) box.appendChild(child.cloneNode(true));
+      }
+      if (box.childElementCount) layer.appendChild(box);
+    }
+    if (!layer.childElementCount) continue;
+    node.after(layer);
+    try {
+      const overlay = new Image();
+      overlay.src = await toSvg(layer, { includeStyleProperties: EXPORT_STYLES, skipFonts: true });
+      await overlay.decode();
+      ctx.drawImage(overlay, 0, top * scale, canvas.width, (bottom - top) * scale);
+    } finally {
+      layer.remove();
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+  }
+}
+
 // 按档位分段，避免浏览器在一次 SVG 绘制中同步解码整榜高清图片。
 // 各段都使用原画布的排版，只省略段外作品池的子树，空容器保留计算后的宽高。
-async function renderBoard(
+async function renderFrame(
   node: HTMLElement,
+  covers: Cover[],
   backgroundColor: string,
   width: number,
   height: number,
   scale: number,
 ) {
   const { toCanvas } = await import("html-to-image");
+  const frames = new Set(covers.map(c => c.card));
   const options = {
     includeQueryParams: true,
     includeStyleProperties: EXPORT_STYLES,
@@ -104,11 +249,11 @@ async function renderBoard(
     canvasHeight: height,
     pixelRatio: 1,
     backgroundColor,
-    filter: (el: HTMLElement) => el.dataset?.exportIgnore !== "true",
+    filter: (el: HTMLElement) => el.dataset?.exportIgnore !== "true" && !frames.has(el.parentElement!),
   };
   const count = node.querySelectorAll("img").length;
   // 半倍率时切片边界可能落在半个物理像素上，整图绘制以免出现接缝。
-  if (count < ITEMS_PER_SLICE * 2 || !Number.isInteger(scale)) return toCanvas(node, options);
+  if (count - covers.length < ITEMS_PER_SLICE * 2 || !Number.isInteger(scale)) return toCanvas(node, options);
 
   const origin = node.getBoundingClientRect().top;
   const lanes = Array.from(node.querySelectorAll<HTMLElement>("[data-export-items]"), (el) => ({
@@ -197,17 +342,19 @@ async function encodeRenderedNode(
   }
 
   await verifyImagesLoaded(targetNode);
-  const canvas = await renderBoard(
-    targetNode, backgroundColor, safe.pixelWidth, safe.pixelHeight, safe.effectiveScale,
+  const covers = measureCovers(targetNode);
+  const canvas = await renderFrame(
+    targetNode, covers, backgroundColor, safe.pixelWidth, safe.pixelHeight, safe.effectiveScale,
   );
   let blob: Blob | null;
   try {
+    if (covers.length) await paintCovers(canvas, targetNode, covers, safe.effectiveScale);
     blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   } finally {
     canvas.width = 0;
   }
 
-  if (!blob?.size || blob.type !== "image/png") {
+  if (!blob || !(await validPng(blob, safe.pixelWidth, safe.pixelHeight))) {
     throw new Error("PNG 编码失败，请降低清晰度或选择紧凑分享后重试。");
   }
   return {
@@ -222,6 +369,16 @@ async function encodeRenderedNode(
 }
 
 type RenderedPng = Omit<ExportResult, "filename"> & { blob: Blob };
+
+// 只读文件头尾，避免在低内存设备再次解码整张长图。
+async function validPng(blob: Blob, width: number, height: number) {
+  if (blob.type !== "image/png" || blob.size < 57) return false;
+  const header = new DataView(await blob.slice(0, 24).arrayBuffer());
+  const end = new DataView(await blob.slice(-12).arrayBuffer());
+  return header.getUint32(0) === 0x89504e47 && header.getUint32(4) === 0x0d0a1a0a &&
+    header.getUint32(12) === 0x49484452 && header.getUint32(16) === width &&
+    header.getUint32(20) === height && end.getUint32(4) === 0x49454e44;
+}
 
 // 每个不可变榜单、配置及主题组合仅短暂保留一份已编码的分享图。
 // 不缓存工作台 DOM 快照、外链封面、失败结果或大型 Blob。
@@ -245,12 +402,13 @@ export function createBoardPngExporter(board: RankBoard, config: ExportConfig, t
       layout.visibleTiers.every(row => row.items.every(item => item.coverUrl.startsWith("data:image/")));
     const started = version;
     const png = (reusable && cached) || await renderPng(board, config, theme, snapshot);
+    const { blob, ...result } = png;
+    const filename = triggerDownload(blob, board.title);
     if (started === version && reusable && !cached && png.blob.size <= 16 * 1024 * 1024 && !document.hidden) {
       cached = png;
       timer = setTimeout(clear, 15_000);
     }
-    const { blob, ...result } = png;
-    return { ...result, filename: triggerDownload(blob, board.title) };
+    return { ...result, filename };
   }
   return { download, clear };
 }

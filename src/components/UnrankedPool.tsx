@@ -228,7 +228,10 @@ export function UnrankedPool({
           <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
-              onClick={onSearch}
+              onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true });
+                onSearch();
+              }}
               className="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2 text-xs font-medium text-amber-600 dark:text-amber-300"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
@@ -294,7 +297,10 @@ export function UnrankedPool({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={onSearch}
+              onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true });
+                onSearch();
+              }}
               className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-600 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
             >
               <Search className="h-3 w-3" />

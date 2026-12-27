@@ -125,6 +125,9 @@ export function WorkCardBody({
       {!isOverlay ? (
         <div
           data-export-ignore="true"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+          }}
           className="card-actions absolute right-1 top-1 z-20 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100"
         >
           {onEdit ? (
@@ -136,6 +139,7 @@ export function WorkCardBody({
               onTouchStart={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
+                e.currentTarget.focus({ preventScroll: true });
                 onEdit();
               }}
               className="flex h-6 w-6 items-center justify-center rounded-md bg-black/75 text-white/95 backdrop-blur-sm transition-colors hover:bg-black"
@@ -241,13 +245,15 @@ export function SortableWorkCard({
       onPointerDownCapture={(e) => { touched.current = e.pointerType === "touch"; }}
       onClickCapture={(e) => {
         // 移动端/触摸点击直接打开编辑与快捷移动面板，不依赖 hover
-        if ((touched.current || window.matchMedia("(pointer: coarse)").matches) && !isDragging) {
+        if (e.detail > 0 && (touched.current || window.matchMedia("(pointer: coarse)").matches) && !isDragging) {
           e.stopPropagation();
+          e.currentTarget.focus({ preventScroll: true });
           onEdit(item);
         }
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
+        e.currentTarget.focus({ preventScroll: true });
         onEdit(item);
       }}
       className={cn(

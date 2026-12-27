@@ -118,10 +118,49 @@ test("搜索降级可重试，高清封面失败后普通封面可添加、保�
   await expect(pool(page).getByAltText("封面回退")).toHaveAttribute("src", /^data:image/);
 });
 
+for (const key of ["Enter", "Space"]) {
+  test(`卡片内按钮用 ${key} 操作不触发排序，卡片本身仍可键盘拖动`, async ({ page }) => {
+    const card = page.locator("[data-item-id]").filter({ has: page.getByAltText("沙丘纪事") }).first();
+    const edit = page.getByRole("button", { name: "编辑 沙丘纪事", exact: true });
+    await card.focus();
+    await page.keyboard.press("Tab");
+    await expect(edit).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(page.getByRole("dialog", { name: "编辑作品" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "退回待排池 沙丘纪事", exact: true })).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R - 1} / ${T}`);
+    await page.keyboard.press("Control+z");
+    await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
+    await card.press(key);
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(card).not.toHaveAttribute("aria-pressed", "true");
+  });
+}
+
+test("窄屏保存反馈可见，更多操作不越界", async ({ page }) => {
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator("header [role=status]").filter({ hasText: "已保存" })).toBeInViewport({ ratio: 1 });
+    if (width < 768) {
+      const more = page.getByRole("button", { name: "更多操作" });
+      await expect(more).toBeInViewport({ ratio: 1 });
+      await more.click();
+      await expect(page.getByText("已保存至当前浏览器", { exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  }
+});
+
 test.describe("手机触摸操作", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: process.env.PLAYWRIGHT_BROWSER !== "firefox" });
 
   async function swipe(page: Page, from: Locator, hold: boolean) {
+    test.skip(page.context().browser()?.browserType().name() !== "chromium", "连续触摸注入需要 Chromium CDP");
     const rect = (await from.boundingBox())!;
     const x = Math.round(rect.x + rect.width / 2);
     const y = Math.round(rect.y + rect.height / 2);

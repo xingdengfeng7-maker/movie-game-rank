@@ -46,8 +46,13 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Run offline E2E tests
         run: npm run test:e2e
+
+      - name: Check WebKit downloads, keyboard and focus
+        env:
+          PLAYWRIGHT_BROWSER: webkit
+        run: npm run test:e2e -- --grep "位图|大榜单漏画|首次快捷|卡片内按钮|榜单管理、搜索|拖过多档"

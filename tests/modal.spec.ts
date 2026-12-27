@@ -19,9 +19,10 @@ async function assertIsolation(page: Page, name: string) {
     const data = new DataTransfer();
     const blob = await new Promise<Blob>(resolve => document.createElement("canvas").toBlob(b => resolve(b!)));
     data.items.add(new File([blob], "clipboard.png", { type: "image/png" }));
-    return document.activeElement!.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    // Firefox 构造合成事件时会丢弃文件列表，显式注入同一份测试数据。
+    if (!event.clipboardData?.items.length) Object.defineProperty(event, "clipboardData", { value: data });
+    return document.activeElement!.dispatchEvent(event);
   })).toBe(true);
   await page.keyboard.press("Control+z");
   await expect(page.getByTestId("ranked-counter")).toHaveText(initial);
@@ -93,7 +94,7 @@ test("榜单管理、搜索、编辑与裁剪隔离，Esc 只退出当前层", a
 });
 
 test.describe("低高度横屏", () => {
-  test.use({ hasTouch: true, isMobile: true });
+  test.use({ hasTouch: true, isMobile: process.env.PLAYWRIGHT_BROWSER !== "firefox" });
   for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
     test(`${width}×${height} 模板与裁剪可见且按钮可触摸`, async ({ page }) => {
       await page.setViewportSize({ width, height });

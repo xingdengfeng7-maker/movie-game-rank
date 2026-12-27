@@ -299,9 +299,10 @@ async function pasteImage(page: Page) {
     const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!)));
     const data = new DataTransfer();
     data.items.add(new File([blob], "test.png", { type: "image/png" }));
-    return document.activeElement!.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    // Firefox 构造合成事件时会丢弃文件列表，显式注入同一份测试数据。
+    if (!event.clipboardData?.items.length) Object.defineProperty(event, "clipboardData", { value: data });
+    return document.activeElement!.dispatchEvent(event);
   });
 }
 
@@ -350,7 +351,7 @@ test("手动缩放不随内容开关或倍率复位，窄屏适应后缩小不�
 });
 
 test.describe("手机横屏导出", () => {
-  test.use({ hasTouch: true, isMobile: true });
+  test.use({ hasTouch: true, isMobile: process.env.PLAYWRIGHT_BROWSER !== "firefox" });
   for (const [width, height] of [[568, 320], [667, 375]]) {
     test(`${width}×${height} 可以切换布局、清晰度和片名并下载`, async ({ page }) => {
       await page.setViewportSize({ width, height });

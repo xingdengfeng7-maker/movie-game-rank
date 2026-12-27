@@ -33,6 +33,9 @@
 | Stage 8 | Antigravity | 桌面 Chrome/Edge 回归、17 视口/断点/缩放复拍、导出像素对照、100 张独立 WebP 压测、干净 `npm ci` 验证、实网接口抽验、README/部署按钮/环境变量校对、最小只读 CI 与发布说明准备 | 本地候选通过，真机待补验 |
 | Stage 8.5 | Codex | 独立复查弹窗隔离、横屏、实网降级、高清导出与发布条件 | 已完成 |
 | Stage 8.6 | Codex | 弹窗焦点与粘贴隔离、低高度布局、搜索回退、大榜导出、依赖更新与 Node 24 CI | 本地修复，真机待补验 |
+| Stage 9 | Antigravity | 跨视口、百图导出及发布准备 | 桌面与模拟验收，真机待补验 |
+| Stage 9.5 | Codex | 独立复查 WebKit 位图缺失、缓存、键盘与首次导出性能 | 已完成 |
+| Stage 9.6 | Codex | 位图分批合成与校验、键盘与拖放、焦点恢复、窄屏保存反馈和多引擎回归 | 本地修复，真机待补验 |
 
 ---
 
@@ -89,7 +92,7 @@ src/
 │   ├── storage.ts          # idb-keyval IndexedDB 持久化、主题存取与 Zod JSON 导入校验
 │   ├── export-layout.ts    # 自动适配/标准宽版/紧凑分享布局计算与安全倍率限制
 │   ├── export-prefs.ts     # 独立轻量导出偏好 localStorage 存取（不改动榜单数据）
-│   ├── export-image.ts     # html-to-image 净版 PNG 导出与封面解码严格校验
+│   ├── export-image.ts     # html-to-image 排版、位图分批合成、逐卡抽样与 PNG 校验
 │   ├── utils.ts            # cn()、createId()、getContrastTextColor() 与 UTF-8 安全 svgToBase64DataUrl()
 │   └── server/
 │       ├── image-proxy.ts  # TLS lookup 公网 IP 校验、防重定向、大小与 MIME 限制
@@ -105,6 +108,7 @@ tests/
 ├── persistence.spec.ts     # 存档迁移回滚、读取失败与并发修改保护
 ├── interaction.spec.ts     # 触摸手势、动态底栏与搜索去重
 ├── export.spec.ts          # 导出预览、三档布局、倍率尺寸、移动端一致性、坏图报错与紧凑底栏测试
+├── bitmap.spec.ts          # WebP、JPEG、PNG 下载像素、漏画与错误编码恢复
 └── scale.spec.ts           # 大规模榜单（10 / 30 / 60 / 100 项）稳定与安全导出测试
 ```
 

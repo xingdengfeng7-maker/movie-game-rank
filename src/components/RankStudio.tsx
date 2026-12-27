@@ -422,7 +422,31 @@ export function RankStudio() {
     }),
   );
 
+  // WebKit 快速松手时最后一次碰撞检测可能还停在上一档。按松手位置命中，
+  // 同档排序时扣除 dnd-kit 为预览排序施加的位移。
+  const mouseDrop = useRef<string | null>(null);
+  const captureDrop = (event: React.MouseEvent) => {
+    if (!activeDragId) return;
+    const lane = document.elementsFromPoint(event.clientX, event.clientY)
+      .find(el => el.matches("[data-export-items], [data-pool-pinned]"));
+    if (!lane) return;
+    const container = lane.closest<HTMLElement>("[data-tier-id]")?.dataset.tierId ?? "unranked";
+    mouseDrop.current = container;
+    for (const card of lane.querySelectorAll<HTMLElement>("[data-item-id]")) {
+      const rect = card.getBoundingClientRect();
+      const transform = getComputedStyle(card).transform;
+      const matrix = new DOMMatrixReadOnly(transform === "none" ? undefined : transform);
+      const x = event.clientX - rect.left + matrix.e;
+      const y = event.clientY - rect.top + matrix.f;
+      if (x >= 0 && x < card.offsetWidth && y >= 0 && y < card.offsetHeight) {
+        mouseDrop.current = card.dataset.itemId ?? container;
+        break;
+      }
+    }
+  };
+
   const handleDragStart = useCallback((event: DragStartEvent) => {
+    mouseDrop.current = null;
     setActiveDragId(String(event.active.id));
     setDragFromDock(event.active.data.current?.variant === "pool-dock");
   }, []);
@@ -448,10 +472,10 @@ export function RankStudio() {
 
   const handleDragEnd = (event: DragEndEvent) => {
     cancelDrag();
-    if (!event.over) return;
+    const over = mouseDrop.current ?? event.over?.id;
+    if (!over) return;
     const id = String(event.active.id);
-    const over = String(event.over.id);
-    const target = over === id ? dragTarget : over;
+    const target = over === id ? dragTarget : String(over);
     if (target) updateActiveBoard((board) => moveCard(board, id, target));
   };
 
@@ -877,6 +901,7 @@ export function RankStudio() {
     <div
       ref={studioRef}
       data-studio-root
+      onMouseUpCapture={captureDrop}
       className="min-h-screen overflow-x-clip bg-canvas text-foreground transition-colors"
     >
       <TopToolbar
@@ -1200,7 +1225,8 @@ export function RankStudio() {
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              e.currentTarget.focus({ preventScroll: true });
               setMobilePoolOpen(false);
               setSearchOpen(true);
             }}
