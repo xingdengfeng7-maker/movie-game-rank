@@ -137,6 +137,8 @@ for (const key of ["Enter", "Space"]) {
     await expect(page.getByTestId("ranked-counter")).toHaveText(`已排 ${R} / ${T}`);
     await card.press(key);
     await expect(card).toHaveAttribute("aria-pressed", "true");
+    // KeyboardSensor 在下一轮任务才注册 keydown，等该任务执行后再发送 Esc。
+    await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     await page.keyboard.press("Escape");
     await expect(card).not.toHaveAttribute("aria-pressed", "true");
   });
