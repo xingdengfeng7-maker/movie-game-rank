@@ -68,9 +68,11 @@
 - **GitHub `origin/main`**：`9f41c6f28e21da72ee880e6113e6ce2256292d78`（未推送 `main`，未打任何 tag 或发布 Release）。
 - **Vercel 线上地址 `https://movie-game-rank.vercel.app`**：只读探测返回 HTTP 200，仍为旧部署（早于 Stage 7–9.6，尚未包含 Stage 9.6 修复）；线上 `/api/search/game?q=星际拓荒` 返回 12 条，`/api/search/movie?q=盗梦空间` 返回 HTTP 200（说明线上已配置 `TMDB_API_KEY`，须确保遵循 TMDB 官方署名要求）。
 - **GitHub Actions CI（非生产 Draft PR 验证）**：
-  - 分支 / PR：待阶段四推送 `stage10/rc-ci` 并创建 Draft PR 后回填。
-  - Run ID / URL / Conclusion：待回填。
-  - Vercel Preview URL：待回填。
+  - 分支 / PR：`stage10/rc-ci` → [Draft PR #1](https://github.com/xingdengfeng7-maker/movie-game-rank/pull/1)（未合并 `main`）
+  - 对应候选代码提交：`7dd8d0a545a69e739864f50b34fa9d052358c5a6`
+  - Run ID / URL：[`52136433590`](https://github.com/xingdengfeng7-maker/movie-game-rank/actions/runs/52136433590)（Job `161215013996`，耗时 `3m41s`）
+  - 运行环境与结果：Ubuntu Latest + Node.js `v24.24.0`；`npm ci` / 生产依赖审计（`0 vulnerabilities`）/ Typecheck / ESLint / Build / Chromium E2E（**54 passed / 0 failed**，1.2m）/ WebKit `--grep`（**8 passed / 0 failed**，1.3m）→ **`SUCCESS`**
+  - Vercel Preview URL：[`https://movie-game-rank-git-stage10-rc-ci-movie-d45b.vercel.app`](https://movie-game-rank-git-stage10-rc-ci-movie-d45b.vercel.app)（`Ready`，未改动正式生产域名）
 
 ---
 

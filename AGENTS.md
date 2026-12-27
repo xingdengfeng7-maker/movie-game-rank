@@ -36,7 +36,7 @@
 | Stage 9 | Antigravity | 跨视口、百图导出及发布准备 | 桌面与模拟验收，真机待补验 |
 | Stage 9.5 | Codex | 独立复查 WebKit 位图缺失、缓存、键盘与首次导出性能 | 已完成 |
 | Stage 9.6 | Codex | 位图分批合成与校验、键盘与拖放、焦点恢复、窄屏保存反馈和多引擎回归 | 本地修复，真机待补验 |
-| Stage 10 | Antigravity | 多引擎（Chrome/Edge/WebKit/Firefox）回归、Stage 9.6 导出压测、GitHub Actions CI（Draft PR）验证、开源发布文档（CHANGELOG/SECURITY/Release Notes/真机清单）整理 | 桌面与引擎通过，CI 验证中，真机待补验 |
+| Stage 10 | Antigravity | 多引擎（Chrome/Edge/WebKit/Firefox）回归、Stage 9.6 导出压测、GitHub Actions CI（Draft PR #1 / Run 52136433590）全绿验证、Vercel Preview 就绪与开源发布文档整理 | 多引擎与远端 CI 通过，真机待补验 |
 
 ---
 

@@ -5,7 +5,7 @@
 ## 一、访问地址与准备
 
 1. **测试地址**（请确认使用的是最新包含 Stage 9.6 的预览部署，不要误测旧线上地址）：
-   - Draft PR Preview URL：（待阶段四 GitHub Actions / Vercel 状态核对后填入）
+   - Draft PR Preview URL：[`https://movie-game-rank-git-stage10-rc-ci-movie-d45b.vercel.app`](https://movie-game-rank-git-stage10-rc-ci-movie-d45b.vercel.app)（对应 [Draft PR #1](https://github.com/xingdengfeng7-maker/movie-game-rank/pull/1)，关联候选代码 `7dd8d0a545a69e739864f50b34fa9d052358c5a6`）
    - 若使用局域网测试：确保手机与电脑同网段或通过 USB 调试端口转发访问同一生产构建（手机上 `127.0.0.1` 指向手机自身）。
 2. **测试数据**：使用 Stage 9 准备的人工样本 JSON（`010-five.json`、`030-five.json`、`060-five.json`、`100-five.json`、`100-single.json`，均含编号 `No. 0`–`No. 99` 的独立 `600×900` WebP 图片）。
 3. **开始前记录**：设备型号、系统版本、浏览器版本、运行内存（可查时）、屏幕方向、当前剩余存储空间与是否省电模式。
