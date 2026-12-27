@@ -2,7 +2,7 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app)（注：线上部署版本与本地候选未同步核验） · 当前本地版本处于 **Stage 8.6 发布候选（未发布）**。iOS Safari 与 Android Chrome 的真机保存、重开验收仍待完成。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app)（注：当前线上部署尚未同步至最新候选版本） · 当前版本状态：**`v1.0.0-rc.1` 发布候选**（桌面多引擎与 WebKit 位图回归已完成，实体 iPhone Safari 与低性能 Android 真机保存/重开待补验）。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank)
 
@@ -124,9 +124,18 @@ CI 使用 Node.js 24、`npm ci` 和独立 ESLint CLI，并通过 `npm audit --om
 3. 如需开启在线电影搜索，可在部署后前往 **Project Settings → Environment Variables** 填入 `TMDB_API_KEY`（可选）并重新部署；
 4. 点击 **Deploy**，即可获得可公开分享的 HTTPS 网址。
 
-## 协作开发与贡献指引
+## 浏览器兼容性与已知限制
 
-本项目由 **Antigravity × Codex** 分阶段协作开发。架构红线、视觉令牌与阶段记录见 [`AGENTS.md`](./AGENTS.md)，本地提交与 PR 规范见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
+- **桌面浏览器**：Chrome `159`、Edge `159`、Playwright Chromium `161`、WebKit `27.2` 与 Firefox `162` 均已通过自动化回归（WebKit/Firefox 跳过 3 项依赖 Chromium CDP 的连续触摸注入用例）。
+- **移动端**：提供独立底栏、待排抽屉与低高度横屏适配；实体 iPhone Safari 与低性能 Android Chrome 的相册保存/重开 PNG 验收尚待完成。
+- **高清导出限制**：画布安全上限为宽 `6400 px`、高 `12000 px`、总面积 `4800 万`像素；超限会自动降级倍率并提示实际尺寸。若 `1×` 仍超限，请隐藏空档位或改用紧凑分享。
+- **本地存档**：不同域名/浏览器/无痕模式间不共享 IndexedDB；回退到旧版本前请逐榜导出完整备份 JSON。
+
+## 协作开发与文档
+
+- 架构红线、视觉令牌与阶段记录见 [`AGENTS.md`](./AGENTS.md)。
+- 变更记录见 [`CHANGELOG.md`](./CHANGELOG.md)，安全边界与漏洞反馈见 [`SECURITY.md`](./SECURITY.md)，贡献规范见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。
+- 发布说明草稿见 [`docs/Release-Notes-v1.0.0.md`](./docs/Release-Notes-v1.0.0.md)，真机补验步骤见 [`docs/Stage10-Device-Checklist.md`](./docs/Stage10-Device-Checklist.md)。
 
 ## 开源许可与素材声明
 
