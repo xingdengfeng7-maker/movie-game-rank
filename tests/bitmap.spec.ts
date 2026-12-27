@@ -67,7 +67,9 @@ test("首次快捷导出逐张保留 WebP、JPEG、PNG", async ({ page }) => {
 });
 
 for (const count of [47, 100]) {
-  test(`${count} 张位图首次、再次和更改倍率后逐卡检查与缓存失效`, async ({ page }) => {
+  test(`${count} 张位图首次、再次和更改倍率后逐卡检查与缓存失效`, async ({ page, browserName }) => {
+    // WebKit CI 需要在同一用例内完成三次下载、解码与逐卡比对。
+    if (browserName === "webkit") test.setTimeout(60_000);
     await importBitmaps(page, count);
     await page.getByRole("button", { name: "导出预览与设置" }).click();
     await page.getByText("导出预览与排版设置…").click();
@@ -90,7 +92,10 @@ for (const count of [47, 100]) {
   });
 }
 
-test("大榜单漏画一张即中止，重试和缓存命中均逐卡核对", async ({ page }) => {
+test("大榜单漏画一张即中止，重试和缓存命中均逐卡核对", async ({ page, browserName }) => {
+  // 两次故障注入都要等到绘制阶段，随后还要校验三次下载。
+  if (browserName === "webkit") test.setTimeout(90_000);
+  const expectExport = browserName === "webkit" ? expect.configure({ timeout: 15_000 }) : expect;
   await importBitmaps(page, 48);
   await page.getByRole("button", { name: "导出预览与设置" }).click();
   await page.getByText("导出预览与排版设置…").click();
@@ -108,7 +113,7 @@ test("大榜单漏画一张即中止，重试和缓存命中均逐卡核对", as
     } as typeof draw;
   });
   await page.getByRole("button", { name: "下载 PNG" }).click();
-  await expect(page.getByRole("dialog")).toContainText("封面绘制失败（位图31）");
+  await expectExport(page.getByRole("dialog")).toContainText("封面绘制失败（位图31）");
   await expect(page.locator("[data-export-offscreen]")).toHaveCount(0);
   expect(downloads).toEqual([]);
   // 编码返回非空但不完整的 image/png，也不能提示成功或污染下一次下载。
@@ -120,7 +125,7 @@ test("大榜单漏画一张即中止，重试和缓存命中均逐卡核对", as
     };
   });
   await page.getByRole("button", { name: "下载 PNG" }).click();
-  await expect(page.getByRole("dialog")).toContainText("PNG 编码失败");
+  await expectExport(page.getByRole("dialog")).toContainText("PNG 编码失败");
   expect(downloads).toEqual([]);
   const first = await checkDownload(page, true, 48);
   expect((await checkDownload(page, true, 48)).equals(first)).toBe(true);
