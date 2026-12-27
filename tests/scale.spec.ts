@@ -91,37 +91,82 @@ test("大规模榜单（10 / 30 / 60 / 100 项）渲染、持久化、撤销与�
       await page.keyboard.press("Control+z");
       await expect(page.getByTestId("ranked-counter")).toHaveText("已排 96 / 100");
 
-      // 每张封面左上方都是纯色。逐张取样，防止分段绘制漏行、错位或重复。
-      const probes = await page.locator("main section").first().evaluate((section) => {
-        const board = section.parentElement!.getBoundingClientRect();
-        return Array.from(section.querySelectorAll("img"), (img) => {
-          const rect = img.getBoundingClientRect();
-          return {
-            x: Math.round(2 * (rect.left - board.left + rect.width / 4)),
-            y: Math.round(2 * (rect.top - board.top + rect.height / 4)),
-            index: Number(img.alt.split(" ")[1]) - 1,
-          };
+      // 原始分布和全部集中在一个档位时，均逐张验证分段边界。
+      for (const singleTier of [false, true]) {
+        if (singleTier) {
+          tiers[0].itemIds = tiers.flatMap(t => t.itemIds);
+          tiers.slice(1).forEach(t => { t.itemIds = []; });
+          pkg.board.title = "单档测试";
+          await input.setInputFiles({
+            name: "single.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(pkg)),
+          });
+          await expect(page.locator("h1")).toHaveText("单档测试");
+        }
+        const probes = await page.locator("main section").first().evaluate((section) => {
+          const board = section.parentElement!.getBoundingClientRect();
+          return Array.from(section.querySelectorAll("img"), (img) => {
+            const rect = img.getBoundingClientRect();
+            return {
+              x: Math.round(2 * (rect.left - board.left + rect.width / 4)),
+              y: Math.round(2 * (rect.top - board.top + rect.height / 4)),
+              index: Number(img.alt.split(" ")[1]) - 1,
+            };
+          });
         });
+        expect(probes).toHaveLength(96);
+        const dl = page.waitForEvent("download");
+        await page.getByRole("button", { name: /导出高清图/ }).click();
+        const bytes = await readFile(await (await dl).path());
+        expect(bytes.length).toBeGreaterThan(20000);
+        const mismatches = await page.evaluate(async ({ png, probes }) => {
+          const img = new Image();
+          img.src = "data:image/png;base64," + png;
+          await img.decode();
+          const ctx = document.createElement("canvas").getContext("2d")!;
+          return probes.filter(({ x, y, index }) => {
+            ctx.drawImage(img, x, y, 1, 1, 0, 0, 1, 1);
+            ctx.fillStyle = `hsl(${(index * 37) % 360},45%,28%)`;
+            ctx.fillRect(1, 0, 1, 1);
+            const pixels = ctx.getImageData(0, 0, 2, 1).data;
+            return [0, 1, 2].some((i) => Math.abs(pixels[i] - pixels[i + 4]) > 3);
+          });
+        }, { png: bytes.toString("base64"), probes });
+        expect(mismatches).toEqual([]);
+        await expect(page.locator("[data-export-offscreen]")).toHaveCount(0);
+      }
+
+      // 重复下载仅复用当前配置的分享图。变更倍率或编辑榜单必须重新编码。
+      await page.evaluate(() => {
+        const encode = HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob = function (...args) {
+          document.body.dataset.encodes = String(Number(document.body.dataset.encodes ?? 0) + 1);
+          return encode.apply(this, args);
+        };
       });
-      expect(probes).toHaveLength(96);
-      const dl = page.waitForEvent("download");
-      await page.getByRole("button", { name: /导出高清图/ }).click();
-      const bytes = await readFile(await (await dl).path());
-      expect(bytes.length).toBeGreaterThan(20000);
-      const mismatches = await page.evaluate(async ({ png, probes }) => {
-        const img = new Image();
-        img.src = "data:image/png;base64," + png;
-        await img.decode();
-        const ctx = document.createElement("canvas").getContext("2d")!;
-        return probes.filter(({ x, y, index }) => {
-          ctx.drawImage(img, x, y, 1, 1, 0, 0, 1, 1);
-          ctx.fillStyle = `hsl(${(index * 37) % 360},45%,28%)`;
-          ctx.fillRect(1, 0, 1, 1);
-          const pixels = ctx.getImageData(0, 0, 2, 1).data;
-          return [0, 1, 2].some((i) => Math.abs(pixels[i] - pixels[i + 4]) > 3);
-        });
-      }, { png: bytes.toString("base64"), probes });
-      expect(mismatches).toEqual([]);
+      const preview = async () => {
+        await page.getByRole("button", { name: "导出预览与设置" }).click();
+        await page.getByText("导出预览与排版设置…").click();
+      };
+      const download = async () => {
+        const dl = page.waitForEvent("download");
+        await page.getByRole("button", { name: "下载 PNG" }).click();
+        return readFile(await (await dl).path());
+      };
+      await preview();
+      const first = await download();
+      expect((await download()).equals(first)).toBe(true);
+      await expect(page.locator("body")).toHaveAttribute("data-encodes", "1");
+      await page.getByRole("button", { name: /1x/ }).click();
+      const smaller = await download();
+      expect(smaller.readUInt32BE(16)).toBeLessThan(first.readUInt32BE(16));
+      await page.keyboard.press("Escape");
+      await page.locator("main h1").click();
+      await page.locator("main section input").first().fill("修改后重新导出");
+      await page.locator("main section input").first().press("Enter");
+      await expect(page.locator("main h1")).toHaveText("修改后重新导出");
+      await preview();
+      expect((await download()).equals(smaller)).toBe(false);
+      await expect(page.locator("body")).toHaveAttribute("data-encodes", "3");
       await expect(page.locator("[data-export-offscreen]")).toHaveCount(0);
     }
   }

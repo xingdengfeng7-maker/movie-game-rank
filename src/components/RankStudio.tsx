@@ -66,7 +66,7 @@ import {
   DEFAULT_EXPORT_CONFIG,
   type ExportConfig,
 } from "@/types/export";
-import { exportBoardToPng } from "@/lib/export-image";
+import { createBoardPngExporter } from "@/lib/export-image";
 import {
   isDefaultExportConfig,
   loadExportPrefs,
@@ -175,7 +175,9 @@ export function RankStudio() {
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [dragFromDock, setDragFromDock] = useState(false);
   const [boardManagerOpen, setBoardManagerOpen] = useState(false);
-  const [templateExportOpen, setTemplateExportOpen] = useState(false);
+  // 以用户打开分享面板时看到的数据为准，避免更早发起的异步传图随后混入模板。
+  const [templateSnapshot, setTemplateSnapshot] = useState<RankBoard | null>(null);
+  const templateExportOpen = templateSnapshot !== null;
   const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
   const [exportConfig, setExportConfig] = useState<ExportConfig>(DEFAULT_EXPORT_CONFIG);
   const [exportError, setExportError] = useState("");
@@ -186,7 +188,7 @@ export function RankStudio() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const poolRef = useRef<HTMLElement>(null);
-  const previewTrigger = useRef<HTMLButtonElement | null>(null);
+  const menuTrigger = useRef<HTMLButtonElement | null>(null);
   const studioRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
   const mobileAppearanceBtnRef = useRef<HTMLButtonElement>(null);
@@ -262,32 +264,27 @@ export function RankStudio() {
   );
 
   useLayoutEffect(() => {
-    if (!exportPreviewOpen && !isExporting && previewTrigger.current) {
-      previewTrigger.current.focus({ preventScroll: true });
-      previewTrigger.current = null;
+    if (!exportPreviewOpen && !templateExportOpen && !isExporting && menuTrigger.current) {
+      menuTrigger.current.focus({ preventScroll: true });
+      menuTrigger.current = null;
     }
-  }, [exportPreviewOpen, isExporting]);
+  }, [exportPreviewOpen, templateExportOpen, isExporting]);
 
   const closeExportPreview = useCallback(() => {
     setExportPreviewOpen(false);
     setExportError("");
   }, []);
 
+  const shortcutsBlocked = Boolean(
+    boardManagerOpen || templateExportOpen || exportPreviewOpen || editingItemId ||
+    searchOpen || activeDragId || isExporting || mobileAppearanceOpen
+  );
+
   // 全局撤销/重做快捷键
   useEffect(() => {
-    if (
-      boardManagerOpen ||
-      templateExportOpen ||
-      exportPreviewOpen ||
-      editingItemId ||
-      searchOpen ||
-      activeDragId ||
-      isExporting ||
-      mobileAppearanceOpen
-    ) {
-      return;
-    }
+    if (shortcutsBlocked) return;
     function handleKey(e: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || e.defaultPrevented) {
         return;
       }
@@ -304,17 +301,7 @@ export function RankStudio() {
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [
-    step,
-    boardManagerOpen,
-    templateExportOpen,
-    exportPreviewOpen,
-    editingItemId,
-    searchOpen,
-    activeDragId,
-    isExporting,
-    mobileAppearanceOpen,
-  ]);
+  }, [step, shortcutsBlocked]);
 
   // 批量导入图片到待排池
   const handleUploadFiles = useCallback(
@@ -370,15 +357,19 @@ export function RankStudio() {
   );
 
   // 全局监听 Ctrl+V 粘贴剪贴板图片
-  useEffect(() => {
-    if (!hydrated || exportPreviewOpen || isExporting) return;
+  useLayoutEffect(() => {
+    if (!hydrated || shortcutsBlocked) return;
+    let cancelled = false;
+    const hasDialog = () => document.querySelector('[role="dialog"], dialog[open]');
     const handlePaste = async (e: ClipboardEvent) => {
+      if (e.defaultPrevented || hasDialog()) return;
+      if (e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.closest("input,textarea,select"))) return;
       const clipboardItems = Array.from(e.clipboardData?.items ?? []);
       const imageItem = clipboardItems.find((item) =>
         item.type.startsWith("image/"),
       );
       if (!imageItem) return;
-      setSearchOpen(false);
 
       const file = imageItem.getAsFile();
       if (!file) return;
@@ -386,6 +377,7 @@ export function RankStudio() {
 
       try {
         const coverUrl = await compressImageFileToDataUrl(file);
+        if (cancelled || hasDialog()) return;
         const newCard: RankItem = {
           id: createId("item"),
           title: `粘贴作品 ${new Date().toLocaleTimeString("zh-CN", {
@@ -405,13 +397,17 @@ export function RankStudio() {
         }));
         showToast("已从剪贴板粘贴图片到待排池");
       } catch {
+        if (cancelled || hasDialog()) return;
         showToast("粘贴图片失败，请重试。", "error");
       }
     };
 
     window.addEventListener("paste", handlePaste);
-    return () => window.removeEventListener("paste", handlePaste);
-  }, [hydrated, exportPreviewOpen, isExporting, showToast, updateActiveBoard]);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("paste", handlePaste);
+    };
+  }, [hydrated, activeBoardId, shortcutsBlocked, showToast, updateActiveBoard]);
 
   // @dnd-kit 传感器：长按防误触，保证移动端正常上下滑动页面
   const sensors = useSensors(
@@ -768,13 +764,25 @@ export function RankStudio() {
     showToast("已恢复默认导出设置", "info");
   }, [showToast]);
 
+  const pngExporter = useMemo(
+    () => createBoardPngExporter(activeBoard, exportConfig, theme),
+    [activeBoard, exportConfig, theme],
+  );
+  useEffect(() => {
+    document.addEventListener("visibilitychange", pngExporter.clear);
+    return () => {
+      document.removeEventListener("visibilitychange", pngExporter.clear);
+      pngExporter.clear();
+    };
+  }, [pngExporter]);
+
   const handleExportPng = useCallback(async (fromPreview: boolean) => {
     const element = exportRef.current;
     if (!element || !activeBoard || isExporting) return;
     setIsExporting(true);
     setExportError("");
     try {
-      const result = await exportBoardToPng(activeBoard, exportConfig, theme, fromPreview ? null : element);
+      const result = await pngExporter.download(fromPreview ? null : element);
       showToast(
         result.downgraded
           ? `已导出高清图（${result.width}×${result.height}，已安全调整为 ${result.effectiveScale}x）`
@@ -789,7 +797,7 @@ export function RankStudio() {
     } finally {
       setIsExporting(false);
     }
-  }, [activeBoard, exportConfig, isExporting, showToast, theme]);
+  }, [activeBoard, isExporting, showToast, pngExporter]);
 
   const handleExportJsonFull = useCallback(() => {
     if (!activeBoard) return;
@@ -800,12 +808,12 @@ export function RankStudio() {
 
   const handleExportJsonTemplate = useCallback(
     (options: TemplateExportOptions) => {
-      if (!activeBoard) return;
-      const pkg = buildTemplatePackage(activeBoard, "template-pack", options);
-      downloadJsonFile(pkg, `${activeBoard.year}-${activeBoard.mode}-template.json`);
+      if (!templateSnapshot) return;
+      const pkg = buildTemplatePackage(templateSnapshot, "template-pack", options);
+      downloadJsonFile(pkg, `${templateSnapshot.year}-${templateSnapshot.mode}-template.json`);
       showToast("已导出待排模板包 JSON（未改动当前榜单）");
     },
-    [activeBoard, showToast],
+    [templateSnapshot, showToast],
   );
 
   const handleImportJsonFile = useCallback(
@@ -868,7 +876,7 @@ export function RankStudio() {
   return (
     <div
       ref={studioRef}
-      inert={exportPreviewOpen}
+      data-studio-root
       className="min-h-screen overflow-x-clip bg-canvas text-foreground transition-colors"
     >
       <TopToolbar
@@ -918,14 +926,17 @@ export function RankStudio() {
         onClearRankedToPool={handleClearRankedToPool}
         onExportPng={() => void handleExportPng(false)}
         onOpenExportPreview={(trigger) => {
-          previewTrigger.current = trigger;
+          menuTrigger.current = trigger;
           setExportError("");
           setExportPreviewOpen(true);
         }}
         onResetExportPrefs={handleResetExportConfig}
         hasCustomExportPrefs={!isDefaultExportConfig(exportConfig)}
         onExportJsonFull={handleExportJsonFull}
-        onExportJsonTemplate={() => setTemplateExportOpen(true)}
+        onExportJsonTemplate={(trigger) => {
+          menuTrigger.current = trigger;
+          setTemplateSnapshot(activeBoard);
+        }}
         onImportJsonFile={(file) => void handleImportJsonFile(file)}
         onRetrySave={retry}
         retryLabel={retryLabel}
@@ -1290,13 +1301,14 @@ export function RankStudio() {
         />
       )}
 
-      <TemplateExportModal
-        open={templateExportOpen}
-        boardTitle={activeBoard.title}
-        itemCount={totalCount}
-        onClose={() => setTemplateExportOpen(false)}
-        onConfirm={handleExportJsonTemplate}
-      />
+      {templateSnapshot && (
+        <TemplateExportModal
+          boardTitle={templateSnapshot.title}
+          itemCount={Object.keys(templateSnapshot.items).length}
+          onClose={() => setTemplateSnapshot(null)}
+          onConfirm={handleExportJsonTemplate}
+        />
+      )}
 
       {searchOpen && (
         <SearchModal

@@ -82,6 +82,42 @@ test("搜索按来源与作品 ID 去重，确认后再加一份且统计准确"
   await expect(pool(page).getByAltText("同名游戏")).toHaveCount(4);
 });
 
+test("搜索降级可重试，高清封面失败后普通封面可添加、保存并重新加载", async ({ page }) => {
+  const img = await page.evaluate(() => document.createElement("canvas").toDataURL().split(",")[1]);
+  let queries = 0;
+  let retried = false;
+  await page.route("**/api/search/game?*", route => route.fulfill({
+    json: ++queries === 1 ? { results: [], code: "PARTIAL_RESULTS", message: "Bangumi 暂不可用" }
+      : { results: [{
+        title: "封面回退", source: "steam", externalId: "456", landscape: [],
+        portrait: ["hd.jpg", "standard.jpg", "fallback.jpg"].map(file => "https://shared.fastly.steamstatic.com/" + file),
+      }] },
+  }));
+  await page.route("**/api/image-proxy?*", route => {
+    const req = route.request();
+    if (req.url().includes("hd.jpg") || (req.url().includes("standard.jpg") && req.resourceType() === "fetch")) {
+      return route.fulfill({ status: 502 });
+    }
+    if (req.url().includes("fallback.jpg")) retried = true;
+    return route.fulfill({ contentType: "image/png", body: Buffer.from(img, "base64") });
+  });
+  await page.getByRole("button", { name: "添加作品" }).click();
+  await page.getByText("游戏 · Steam").click();
+  await page.getByRole("searchbox").fill("封面回退");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("Bangumi 暂不可用");
+  await page.getByRole("button", { name: "重试" }).click();
+  const choice = page.getByRole("button", { name: "添加 封面回退" });
+  await expect(choice.locator("img")).toHaveAttribute("src", /standard\.jpg/);
+  await choice.click();
+  await page.getByText("完成（已加 1）").click();
+  expect(retried).toBe(true);
+  await expect(pool(page).getByAltText("封面回退")).toBeVisible();
+  await expect(page.locator("header [role=status]").filter({ hasText: "已保存" })).toBeVisible();
+  await page.reload();
+  await expect(pool(page).getByAltText("封面回退")).toHaveAttribute("src", /^data:image/);
+});
+
 test.describe("手机触摸操作", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

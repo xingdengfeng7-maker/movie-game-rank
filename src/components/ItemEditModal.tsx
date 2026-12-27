@@ -1,5 +1,7 @@
 "use client";
 
+import { ModalOverlay } from "./ModalOverlay";
+
 import React, { useEffect, useRef, useState } from "react";
 import { CoverCropper } from "./CoverCropper";
 import { Crop, ImagePlus, Trash2, X } from "lucide-react";
@@ -48,15 +50,6 @@ export function ItemEditModal({
     setTargetContainerId(currentContainerId ?? "unranked");
   }, [item, currentContainerId]);
 
-  useEffect(() => {
-    if (!item) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !cropping) onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [item, cropping, onClose]);
-
   if (!item) return null;
 
   const previewUrl = displayCoverUrl(coverUrl);
@@ -86,7 +79,7 @@ export function ItemEditModal({
   const overlay = "fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4 animate-fade-in";
   if (cropping && previewUrl) {
     return (
-      <div data-export-ignore="true" className={overlay} onClick={() => setCropping(false)}>
+      <ModalOverlay className={overlay + " modal-safe"} cropping onClose={() => setCropping(false)}>
         <CoverCropper
           src={previewUrl}
           ratio={aspectRatio}
@@ -96,12 +89,12 @@ export function ItemEditModal({
             setCropping(false);
           }}
         />
-      </div>
+      </ModalOverlay>
     );
   }
 
   return (
-    <div data-export-ignore="true" className={overlay} onClick={onClose}>
+    <ModalOverlay className={overlay} onClose={onClose}>
       <form
         role="dialog"
         aria-modal="true"
@@ -157,6 +150,7 @@ export function ItemEditModal({
               <button
                 type="button"
                 disabled={!previewUrl}
+                data-crop-trigger
                 onClick={() => setCropping(true)}
                 className="flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-border text-xs font-medium hover:bg-surface-elevated"
               >
@@ -346,6 +340,6 @@ export function ItemEditModal({
           </div>
         </div>
       </form>
-    </div>
+    </ModalOverlay>
   );
 }

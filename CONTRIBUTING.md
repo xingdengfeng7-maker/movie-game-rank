@@ -4,7 +4,7 @@
 
 ## 本地开发环境
 
-- Node.js 20+（推荐 LTS）
+- Node.js 24 LTS（与 CI 一致）
 - 使用锁文件安装依赖：`npm ci`
 - 启动开发服务：`npm run dev`（可选复制 `.env.example` 为 `.env.local` 配置 `TMDB_API_KEY`）
 

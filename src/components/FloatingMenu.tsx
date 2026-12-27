@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useModalFocus } from "./ModalOverlay";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,7 @@ export function FloatingMenu({
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.isComposing) {
         e.stopPropagation();
         onClose();
       }
@@ -136,6 +137,8 @@ export function FloatingMenu({
       window.removeEventListener("scroll", updatePosition, true);
     };
   }, [open, mounted, align, anchorRef, children]);
+
+  useModalFocus(panelRef, open && mounted && isMobile);
 
   if (!open || !mounted) return null;
 

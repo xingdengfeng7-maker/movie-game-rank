@@ -117,6 +117,8 @@ async function renderBoard(
     size: el.querySelectorAll("img").length,
   }));
   const maxItems = Math.max(ITEMS_PER_SLICE, Math.ceil(count / 6));
+  // 超长单档按实际换行位置切分。只裁掉段外卡片内部内容，保留外壳以固定换行与档位高度。
+  const rows = new Map<HTMLElement, number>();
   const cuts = [0];
   let items = 0;
   for (const lane of lanes) {
@@ -124,7 +126,21 @@ async function renderBoard(
       cuts.push(lane.top);
       items = 0;
     }
-    items += lane.size;
+    if (lane.size <= maxItems) {
+      items += lane.size;
+      continue;
+    }
+    let previous = -1;
+    for (const card of Array.from(lane.el.children) as HTMLElement[]) {
+      const top = Math.round(card.getBoundingClientRect().top - origin);
+      rows.set(card, top);
+      if (items >= maxItems && top !== previous && top > cuts[cuts.length - 1]) {
+        cuts.push(top);
+        items = 0;
+      }
+      items++;
+      previous = top;
+    }
   }
   if (cuts.length === 1) return toCanvas(node, options);
   const logicalHeight = node.offsetHeight;
@@ -139,8 +155,11 @@ async function renderBoard(
     const start = cuts[i - 1];
     const end = cuts[i];
     const skipped = new Set(
-      lanes.filter(({ top }) => top < start || top >= end).map(({ el }) => el),
+      lanes.filter(({ top, size }) => size <= maxItems && (top < start || top >= end)).map(({ el }) => el),
     );
+    for (const [card, top] of rows) {
+      if (top < start || top >= end) skipped.add(card);
+    }
     const part = await toCanvas(node, {
       ...options,
       height: end - start,
@@ -148,22 +167,24 @@ async function renderBoard(
       style: { height: logicalHeight + "px", transform: `translateY(-${start}px)` },
       filter: (el) => options.filter(el) && !(el.parentElement && skipped.has(el.parentElement)),
     });
-    ctx.drawImage(part, 0, start * scale);
-    part.width = 0;
+    try {
+      ctx.drawImage(part, 0, start * scale);
+    } finally {
+      part.width = 0;
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
   return canvas;
 }
 
 /**
- * 将已渲染的导出节点导出为高清净版 PNG（校验封面、应用安全倍率限制、自动下载）。
+ * 将已渲染的导出节点导出为高清净版 PNG（校验封面、应用安全倍率限制）。
  */
-async function exportRenderedNodeToPng(
+async function encodeRenderedNode(
   targetNode: HTMLElement,
-  title: string,
   theme: ThemeMode,
   requestedScale: ExportScale = 2,
-): Promise<ExportResult> {
+): Promise<RenderedPng> {
   const backgroundColor = theme === "dark" ? "#0F1115" : "#F6F7F9";
 
   const rect = targetNode.getBoundingClientRect();
@@ -189,10 +210,8 @@ async function exportRenderedNodeToPng(
   if (!blob?.size || blob.type !== "image/png") {
     throw new Error("PNG 编码失败，请降低清晰度或选择紧凑分享后重试。");
   }
-  const filename = triggerDownload(blob, title);
-
   return {
-    filename,
+    blob,
     width: safe.pixelWidth,
     height: safe.pixelHeight,
     requestedScale,
@@ -202,20 +221,50 @@ async function exportRenderedNodeToPng(
   };
 }
 
-/** 预览下载总是使用独立分享画布。只有宽屏、默认配置的快捷导出保留工作台宽度。 */
-export async function exportBoardToPng(
+type RenderedPng = Omit<ExportResult, "filename"> & { blob: Blob };
+
+// 每个不可变榜单、配置及主题组合仅短暂保留一份已编码的分享图。
+// 不缓存工作台 DOM 快照、外链封面、失败结果或大型 Blob。
+export function createBoardPngExporter(board: RankBoard, config: ExportConfig, theme: ThemeMode) {
+  let cached: RenderedPng | undefined;
+  let version = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function clear() {
+    version++;
+    cached = undefined;
+    clearTimeout(timer);
+  }
+  async function download(quickTarget: HTMLElement | null): Promise<ExportResult> {
+    const layout = computeExportLayout(board, config);
+    if (layout.isEmptyResult) {
+      throw new Error("当前没有可导出的档位，请开启「保留空档位」或先将作品放入档位。");
+    }
+    const snapshot = quickTarget && isDefaultExportConfig(config) && quickTarget.offsetWidth >= MIN_SHARE_WIDTH
+      ? quickTarget : null;
+    const reusable = !snapshot && layout.rankedCount >= ITEMS_PER_SLICE * 2 &&
+      layout.visibleTiers.every(row => row.items.every(item => item.coverUrl.startsWith("data:image/")));
+    const started = version;
+    const png = (reusable && cached) || await renderPng(board, config, theme, snapshot);
+    if (started === version && reusable && !cached && png.blob.size <= 16 * 1024 * 1024 && !document.hidden) {
+      cached = png;
+      timer = setTimeout(clear, 15_000);
+    }
+    const { blob, ...result } = png;
+    return { ...result, filename: triggerDownload(blob, board.title) };
+  }
+  return { download, clear };
+}
+
+async function renderPng(
   board: RankBoard,
   config: ExportConfig,
   theme: ThemeMode,
   quickTarget: HTMLElement | null,
-): Promise<ExportResult> {
-  if (computeExportLayout(board, config).isEmptyResult) {
-    throw new Error("当前没有可导出的档位，请开启「保留空档位」或先将作品放入档位。");
-  }
+): Promise<RenderedPng> {
 
   // 在首次异步操作前固定桌面快照，避免导出期间切换榜单导致文件名与内容不符。
   let snapshot: HTMLElement | null = null;
-  if (quickTarget && isDefaultExportConfig(config) && quickTarget.offsetWidth >= MIN_SHARE_WIDTH) {
+  if (quickTarget) {
     snapshot = quickTarget.cloneNode(true) as HTMLElement;
     snapshot.style.width = quickTarget.offsetWidth + "px";
   }
@@ -249,7 +298,7 @@ export async function exportBoardToPng(
       throw new Error("未能生成导出画布，请重试。");
     }
 
-    return await exportRenderedNodeToPng(boardEl, board.title, theme, config.scale);
+    return await encodeRenderedNode(boardEl, theme, config.scale);
   } finally {
     root?.unmount();
     host.remove();

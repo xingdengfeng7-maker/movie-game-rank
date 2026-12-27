@@ -31,6 +31,8 @@
 | Stage 7 | Antigravity | 独立高清导出预览与三档分享布局、CSS RGB 透明度令牌修复与紧凑不透明待排池、10 种几何插画 23 项原创示例海报、轻量 Tooltip 与移动端编辑弹窗精修、33 项测试与 12 视口/100 WebP 压测 | 已完成 |
 | Stage 7.5 | Codex | 预览焦点与粘贴隔离、快捷导出校验与备注保护、横屏设置区、跨端字号与缩放、超限提示、大榜单分段绘制与 PNG 像素回归 | 已完成 |
 | Stage 8 | Antigravity | 桌面 Chrome/Edge 回归、17 视口/断点/缩放复拍、导出像素对照、100 张独立 WebP 压测、干净 `npm ci` 验证、实网接口抽验、README/部署按钮/环境变量校对、最小只读 CI 与发布说明准备 | 本地候选通过，真机待补验 |
+| Stage 8.5 | Codex | 独立复查弹窗隔离、横屏、实网降级、高清导出与发布条件 | 已完成 |
+| Stage 8.6 | Codex | 弹窗焦点与粘贴隔离、低高度布局、搜索回退、大榜导出、依赖更新与 Node 24 CI | 本地修复，真机待补验 |
 
 ---
 
@@ -62,6 +64,7 @@ src/
 ├── components/
 │   ├── RankStudio.tsx      # 核心客户端工作台（@dnd-kit 多容器拖拽、剪贴板粘贴、IndexedDB 状态与防抖刷新、移动端底栏、Toast）
 │   ├── TopToolbar.tsx      # 单行紧凑顶栏（榜单切换、添加作品、比例切换、外观入口、全部退回待排池、撤销重做、保存状态、备份菜单、导出）
+│   ├── ModalOverlay.tsx    # 模态层工作台隔离、焦点循环与恢复
 │   ├── FloatingMenu.tsx    # Portal 视口感知浮动菜单 / 移动端底部安全区抽屉
 │   ├── AppearancePanel.tsx # 统一外观设置面板（5 种艺术字微缩预览、片名开关、比例、卡片密度、深浅主题）
 │   ├── TierEditorPopover.tsx # Portal 视口感知档位编辑器（桌面自动翻转防裁切，移动底部抽屉）
@@ -98,6 +101,7 @@ src/
 tests/
 ├── api.spec.ts             # 图片代理 SSRF 防护与双引擎搜索接口测试
 ├── studio.spec.ts          # Playwright 端到端交互、响应式、保存状态、模板隐私与导图回归测试
+├── modal.spec.ts           # 弹窗键盘与粘贴隔离、横屏触摸、模板分享
 ├── persistence.spec.ts     # 存档迁移回滚、读取失败与并发修改保护
 ├── interaction.spec.ts     # 触摸手势、动态底栏与搜索去重
 ├── export.spec.ts          # 导出预览、三档布局、倍率尺寸、移动端一致性、坏图报错与紧凑底栏测试

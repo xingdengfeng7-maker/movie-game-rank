@@ -71,7 +71,7 @@ interface TopToolbarProps {
   onResetExportPrefs: () => void;
   hasCustomExportPrefs: boolean;
   onExportJsonFull: () => void;
-  onExportJsonTemplate: () => void;
+  onExportJsonTemplate: (trigger: HTMLButtonElement | null) => void;
   onImportJsonFile: (file: File) => void;
   onRetrySave: () => void;
   retryLabel: string;
@@ -457,7 +457,7 @@ export function TopToolbar({
             type="button"
             onClick={() => {
               setBackupOpen(false);
-              onExportJsonTemplate();
+              onExportJsonTemplate(backupBtnRef.current);
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs text-foreground transition-colors hover:bg-surface-elevated"
           >
@@ -647,7 +647,7 @@ export function TopToolbar({
               type="button"
               onClick={() => {
                 setMoreOpen(false);
-                onExportJsonTemplate();
+                onExportJsonTemplate(moreBtnRef.current);
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-foreground hover:bg-surface-elevated"
             >

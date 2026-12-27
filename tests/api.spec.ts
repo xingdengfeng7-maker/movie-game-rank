@@ -161,6 +161,36 @@ test("Bangumi 与 Steam 融合支持中文游戏桥接与主机独占返回", as
   }
 });
 
+test("双引擎区分无匹配、来源部分不可用及全部不可用", async () => {
+  const original = globalThis.fetch;
+  const req = new Request("http://localhost/api/search/game?q=sample");
+  try {
+    for (const [steam, bangumi, count] of [
+      [true, true, 0], [true, false, 0], [true, false, 1], [false, true, 1], [false, false, 0],
+    ] as const) {
+      globalThis.fetch = async (input) => {
+        const isSteam = new URL(String(input)).hostname === "store.steampowered.com";
+        if (isSteam ? !steam : !bangumi) throw new Error("timeout");
+        return Response.json(isSteam
+          ? { items: count ? [{ type: "app", id: 1, name: "sample" }] : [] }
+          : { data: count ? [{ id: 2, name: "sample", images: { large: "https://lain.bgm.tv/2.jpg" } }] : [] });
+      };
+      const response = await searchGame(req);
+      const json: SearchResponse = await response.json();
+      expect(json.results).toHaveLength(count);
+      expect(response.status).toBe(steam || bangumi ? 200 : 502);
+      if (steam !== bangumi) {
+        expect(json.code).toBe("PARTIAL_RESULTS");
+        expect(json.message).toContain(steam ? "Bangumi" : "Steam");
+      } else {
+        expect(json.code).toBe(steam ? undefined : "UPSTREAM_ERROR");
+      }
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 if (process.env.TEST_LIVE_STEAM === "1") {
   test("Steam 实网中文搜索与横竖封面代理", async ({ request }) => {
     test.setTimeout(45000);

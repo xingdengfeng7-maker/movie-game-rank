@@ -2,7 +2,7 @@
 
 一个美观、顺滑、可按年份长期沉淀的**电影 + 游戏双模式“从夯到拉”主观排行工具**，支持拖拽排序、自定义档位、模板包分享与高清长图导出。开源免费（MIT）。
 
-> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app)（注：线上部署版本与本地候选未同步核验） · 当前本地版本处于 **Stage 8 发布候选（未发布）**：已完成 39 项 Playwright 回归、桌面 Chrome / Edge 核验与开源文档整理，iOS Safari 与 Android Chrome 真机待补验。
+> 在线体验：[https://movie-game-rank.vercel.app](https://movie-game-rank.vercel.app)（注：线上部署版本与本地候选未同步核验） · 当前本地版本处于 **Stage 8.6 发布候选（未发布）**。iOS Safari 与 Android Chrome 的真机保存、重开验收仍待完成。
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fxingdengfeng7-maker%2Fmovie-game-rank)
 
@@ -33,7 +33,7 @@
 - **安全备份与隐私分享模板包**：区分 `full-board`（完整保留排名、备注与副标题）和 `template-pack`（导出时默认移除个人备注、打乱顺序并重置副标题，不修改当前榜单）。
 - **清晰的操作分层**：「全部退回待排池」（单次点击可撤销）与「删除待排作品 / 删除榜单」（明确数量与二次确认）严格区分。
 - **封面录入**：
-  - 支持批量选择本地图片、将图片文件直接拖入待排池上传、`Ctrl+V` 粘贴截图，以及 `react-easy-crop` 轻量裁图（支持重置）；卡片在档位与待排池之间的排序基于 `@dnd-kit` 实现，与文件拖入上传彼此独立；
+  - 支持批量选择本地图片、将图片文件直接拖入待排池上传、在工作台（关闭弹窗、离开输入框后）按 `Ctrl+V` 粘贴截图，以及 `react-easy-crop` 轻量裁图（支持重置）；卡片在档位与待排池之间的排序基于 `@dnd-kit` 实现，与文件拖入上传彼此独立；
   - Bangumi + Steam 免 Key 双引擎中文搜游戏（支持「星际拓荒」等中文别名自动桥接 Steam 竖版超清封面，并覆盖 Switch / PS5 主机独占作品，支持连续添加与重复标记）；
   - TMDB 可选 API Key 中文搜电影（服务端统一配置，访客免填 Key）；
   - 在线封面经同源代理加载，加入待排池后以 DataURL 保存到 IndexedDB。
@@ -45,7 +45,7 @@
 
 ## 本地存档与多标签页
 
-所有榜单与封面图片均保存在**当前浏览器的 IndexedDB** 中，不会上传到任何服务端。受浏览器同源策略限制，不同域名、不同浏览器或无痕模式之间存档互不共享；**清除站点数据或浏览器缓存会导致本地存档丢失**，建议定期使用「备份 / 模板 → 导出完整备份 JSON」留存档案。
+榜单和本地图片保存在**当前浏览器的 IndexedDB**，应用不会将它们上传到服务端。使用在线搜索时，搜索词会经服务端发送到对应的数据源。远程封面通过同源图片代理获取。不同域名、浏览器或无痕会话之间不共享存档。**清除站点数据（含 IndexedDB）或删除浏览器配置可能移除存档**，请定期使用「备份 / 模板 → 导出完整备份 JSON」。
 
 首次打开新版时，浏览器会在同一个 IndexedDB 事务内将旧版整组存档迁移为按榜单存储。迁移失败会回滚。新旧版本的 JSON 备份格式保持兼容。升级时请刷新其他已打开的旧版页面。若要回退到旧版应用，请提前逐榜导出完整备份，旧版不能直接读取新版的本地索引。
 
@@ -56,7 +56,7 @@
 
 ## 本地开发
 
-环境要求：Node.js 20+（推荐 LTS）。仓库已包含 `package-lock.json`，首次复现推荐使用 `npm ci` 进行确定性安装。
+开发与 CI 使用 Node.js 24 LTS。仓库已包含 `package-lock.json`，首次复现推荐使用 `npm ci` 进行确定性安装。
 
 **macOS / Linux：**
 
@@ -88,6 +88,8 @@ npm run test:e2e
 
 Playwright 会在本机 3210 端口启动生产构建。默认测试使用固定图片和模拟搜索数据，Windows 上会优先使用标准路径的 Chrome。其他安装位置可设置 `PLAYWRIGHT_CHANNEL=chrome`。设置 `TEST_LIVE_STEAM=1` 可同时验证 Steam 中文搜索和横竖封面。若本地网络依赖系统信任的证书，Node.js 24 可在启动前设置 `NODE_USE_SYSTEM_CA=1`。
 
+CI 使用 Node.js 24、`npm ci` 和独立 ESLint CLI，并通过 `npm audit --omit=dev --audit-level=high` 检查生产依赖。Next.js 15 的 PostCSS 依赖由 `package.json` 的 `overrides` 统一到项目声明的 8.5.x 版本。更新 Next.js 后请用 `npm ls postcss` 和 `npm audit` 复核是否仍需覆盖。
+
 ## 搜索与封面接口
 
 | GET 请求 | 行为 |
@@ -96,7 +98,11 @@ Playwright 会在本机 3210 端口启动生产构建。默认测试使用固定
 | `/api/search/movie?q=电影名` | TMDB 中文搜索。无密钥时返回 HTTP 503、`TMDB_NOT_CONFIGURED` 和中文提示，仍可上传或粘贴。 |
 | `/api/image-proxy?url=编码后的图片地址` | 仅接受契约中的七个 HTTPS 主机（含 `lain.bgm.tv`），连接时检查公网 IP，不跟随重定向。只接收 JPEG、PNG、WebP、AVIF 和 GIF，最大 4 MiB。 |
 
+游戏搜索单个来源不可用时返回 HTTP 200、`PARTIAL_RESULTS` 和中文提示，保留其他来源的结果并允许重试。两个来源均失败时返回 HTTP 502、`UPSTREAM_ERROR`。
+
 搜索词长度为 1～100 个字符。成功响应的 `results` 列表包含 `source`、`externalId`、`title`、`landscape` 和 `portrait`，有资料时附带年份及副标题。
+
+启用 TMDB 并对外提供服务前，请按 [TMDB 要求](https://developer.themoviedb.org/docs/faq) 在关于或致谢区域展示其官方标志与声明。未配置密钥时可使用本地上传和粘贴。
 
 ## 环境变量说明（可选）
 

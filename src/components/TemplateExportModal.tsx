@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { ModalOverlay } from "./ModalOverlay";
+
+import React, { useState } from "react";
 import { Package, ShieldCheck, Shuffle, Subtitles, X } from "lucide-react";
 import type { TemplateExportOptions } from "@/types/rank";
 import { DEFAULT_TEMPLATE_EXPORT_OPTIONS } from "@/lib/presets";
 import { cn } from "@/lib/utils";
 
 interface TemplateExportModalProps {
-  open: boolean;
   boardTitle: string;
   itemCount: number;
   onClose: () => void;
@@ -15,7 +16,6 @@ interface TemplateExportModalProps {
 }
 
 export function TemplateExportModal({
-  open,
   boardTitle,
   itemCount,
   onClose,
@@ -24,23 +24,6 @@ export function TemplateExportModal({
   const [options, setOptions] = useState<TemplateExportOptions>(
     DEFAULT_TEMPLATE_EXPORT_OPTIONS,
   );
-
-  useEffect(() => {
-    if (open) {
-      setOptions(DEFAULT_TEMPLATE_EXPORT_OPTIONS);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
 
   const toggle = (key: keyof TemplateExportOptions) => {
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -73,19 +56,18 @@ export function TemplateExportModal({
   ];
 
   return (
-    <div
-      data-export-ignore="true"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
+    <ModalOverlay
+      className="modal-safe fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      onClose={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="导出分享模板包"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl pb-[max(0rem,env(safe-area-inset-bottom))]"
+        className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl"
       >
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500 dark:text-amber-400">
               <Package className="h-4 w-4" />
@@ -107,7 +89,7 @@ export function TemplateExportModal({
           </button>
         </div>
 
-        <div className="space-y-2.5 p-5">
+        <div className="min-h-0 space-y-2.5 overflow-y-auto overscroll-contain break-words p-5">
           <p className="mb-1 text-xs leading-relaxed text-muted">
             将「<span className="font-medium text-foreground">{boardTitle}</span>
             」清空排名后打包为 JSON，其他人导入即可直接拖动排自己的榜单。
@@ -147,7 +129,7 @@ export function TemplateExportModal({
           })}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
@@ -167,6 +149,6 @@ export function TemplateExportModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 }

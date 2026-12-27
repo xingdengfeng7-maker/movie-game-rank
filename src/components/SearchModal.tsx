@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useModalFocus } from "./ModalOverlay";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check, Film, Gamepad2, ImagePlus, Loader2, Search, X } from "lucide-react";
 import type { BoardMode, CardAspectRatio, RankItem } from "@/types/rank";
 import type { SearchResponse, SearchResult } from "@/types/search";
@@ -34,11 +35,11 @@ function CoverChoice({
   busy: string | null;
   alreadyInBoard: boolean;
   addedNow: boolean;
-  onChoose: (url: string) => void;
+  onChoose: (urls: string[]) => void;
 }) {
   const [index, setIndex] = useState(0);
   const { portrait, landscape, title, year, subtitle, externalId } = result;
-  const candidates = wide ? [...landscape, ...portrait] : [...portrait, ...landscape];
+  const candidates = [...new Set(wide ? [...landscape, ...portrait] : [...portrait, ...landscape])];
   const url = candidates[index];
 
   const sourceLabel =
@@ -52,7 +53,7 @@ function CoverChoice({
     <button
       type="button"
       disabled={!url || !!busy}
-      onClick={() => onChoose(proxyUrl(url))}
+      onClick={() => onChoose(candidates.slice(index).map(src => proxyUrl(src)))}
       aria-label={`添加 ${title}`}
       className={cn(
         "group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-canvas text-left shadow-sm transition-all disabled:opacity-65",
@@ -134,13 +135,14 @@ export function SearchModal({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [message, setMessage] = useState("");
+  const [canRetry, setCanRetry] = useState(false);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [addedIds, setAddedIds] = useState<string[]>([]);
-  const [duplicate, setDuplicate] = useState<{ result: SearchResult; url: string } | null>(null);
+  const [duplicate, setDuplicate] = useState<{ result: SearchResult; urls: string[] } | null>(null);
   const [previewWide, setPreviewWide] = useState(aspectRatio === "16:9");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
     return () => {
@@ -149,11 +151,14 @@ export function SearchModal({
     };
   }, []);
 
+  useModalFocus(dialog, true);
+
   async function search() {
     if (!query.trim() || loading || adding) return;
     const controller = new AbortController();
     pending.current = controller;
     setDuplicate(null);
+    setCanRetry(false);
     setLoading(true);
     setResults([]);
     setMessage("");
@@ -164,35 +169,51 @@ export function SearchModal({
       );
       const data: SearchResponse = await response.json();
       if (controller.signal.aborted) return;
+      setCanRetry(data.code === "PARTIAL_RESULTS" || data.code === "UPSTREAM_ERROR");
       setResults(data.results);
       setMessage(
         data.message ??
           (data.results.length ? "" : "未找到带封面的作品，试试其他关键词或改用本地传图。"),
       );
     } catch {
-      if (!controller.signal.aborted) setMessage("搜索失败，请检查网络或使用本地传图。");
+      if (!controller.signal.aborted) {
+        setCanRetry(true);
+        setMessage("搜索失败，请检查网络或使用本地传图。");
+      }
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
   }
 
-  async function add(result: SearchResult, url: string, confirmed = false) {
+  async function add(result: SearchResult, urls: string[], confirmed = false) {
     const key = searchKey(result.source, result.externalId);
     if (adding) return;
     if (!confirmed && (existingKeys.has(key) || addedIds.includes(key))) {
-      setDuplicate({ result, url });
+      setDuplicate({ result, urls });
       return;
     }
     setDuplicate(null);
     const controller = new AbortController();
     pending.current = controller;
+    setCanRetry(false);
     setAdding(key);
     setMessage("");
     try {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) throw new Error();
-      const coverUrl = await compressImageFileToDataUrl(await response.blob(), 1280, 0.9, true);
+      // 预览可用后同一地址仍可能超时。按与预览一致的顺序尝试剩余同源候选。
+      let coverUrl: string | undefined;
+      for (const url of urls) {
+        if (controller.signal.aborted) return;
+        try {
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok) continue;
+          coverUrl = await compressImageFileToDataUrl(await response.blob(), 1280, 0.9, true);
+          break;
+        } catch {
+          if (controller.signal.aborted) return;
+        }
+      }
       if (controller.signal.aborted) return;
+      if (!coverUrl) throw new Error("无可用封面");
       const { title, year, source, externalId, subtitle } = result;
       onAdd({
         id: createId("item"),
@@ -233,7 +254,7 @@ export function SearchModal({
       }}
       className="m-auto w-[calc(100%-1.5rem)] max-w-2xl overflow-hidden rounded-2xl border border-border bg-surface text-foreground shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-sm"
     >
-      <div className="flex max-h-[86dvh] flex-col">
+      <div className="flex max-h-[86dvh] flex-col overflow-y-auto overscroll-contain [@media(max-height:500px)]:block">
         <div className="flex items-center justify-between border-b border-border px-4 py-3.5 sm:px-5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500 dark:text-amber-400">
@@ -269,6 +290,7 @@ export function SearchModal({
                     if (key === kind) return;
                     pending.current?.abort();
                     setDuplicate(null);
+                    setCanRetry(false);
                     setKind(key);
                     setLoading(false);
                     setMessage("");
@@ -371,11 +393,15 @@ export function SearchModal({
               <button type="button" className="rounded-lg border border-border px-2 py-1.5"
                 onClick={() => setDuplicate(null)}>取消</button>
               <button type="button" className="rounded-lg bg-foreground px-2 py-1.5 text-canvas"
-                onClick={() => void add(duplicate.result, duplicate.url, true)}>再次添加</button>
+                onClick={() => void add(duplicate.result, duplicate.urls, true)}>再次添加</button>
             </div>
           ) : (
             <p role="status" className="text-xs leading-5 text-muted">
               {loading ? "正在搜索…" : message || "点击封面连续加入待排池，图片将保存至当前浏览器。"}
+              {canRetry && query.trim() && (
+                <button type="button" onClick={() => void search()}
+                  className="ml-2 font-medium text-foreground underline underline-offset-2">重试</button>
+              )}
             </p>
           )}
         </div>
@@ -392,13 +418,13 @@ export function SearchModal({
                 const key = searchKey(result.source, result.externalId);
                 return (
                   <CoverChoice
-                    key={key}
+                    key={key + (previewWide ? "-wide" : "-portrait")}
                     result={result}
                     wide={previewWide}
                     busy={adding}
                     alreadyInBoard={existingKeys.has(key)}
                     addedNow={addedIds.includes(key)}
-                    onChoose={(url) => void add(result, url)}
+                    onChoose={(urls) => void add(result, urls)}
                   />
                 );
               })}
@@ -431,7 +457,7 @@ export function SearchModal({
               本地传图
             </button>
             <span className="hidden text-[11px] text-muted sm:inline">
-              或按 Ctrl+V 粘贴截图
+              回到工作台可按 Ctrl+V 粘贴截图
             </span>
           </div>
 

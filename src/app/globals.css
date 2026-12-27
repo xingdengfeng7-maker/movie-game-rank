@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+.modal-safe {
+  height: 100dvh;
+  padding-top: max(var(--modal-gap, 0px), env(safe-area-inset-top));
+  padding-left: max(var(--modal-gap, 0px), env(safe-area-inset-left));
+  padding-right: max(var(--modal-gap, 0px), env(safe-area-inset-right));
+  padding-bottom: max(var(--modal-gap, 0px), env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .modal-safe { --modal-gap: 1rem; }
+}
+
 :root {
   --color-canvas: #f6f7f9;
   --color-canvas-rgb: 246 247 249;

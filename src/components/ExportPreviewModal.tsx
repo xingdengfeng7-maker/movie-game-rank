@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useModalFocus } from "./ModalOverlay";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -67,37 +68,7 @@ export function ExportPreviewModal({
 
   const layout = useMemo(() => computeExportLayout(board, config), [board, config]);
 
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current!;
-    const previousOverflow = document.documentElement.style.overflowY;
-    document.documentElement.style.overflowY = "hidden";
-    dialog.querySelector("button")?.focus({ preventScroll: true });
-    return () => {
-      document.documentElement.style.overflowY = previousOverflow;
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.isComposing) {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const dialog = dialogRef.current!;
-      const controls = dialog.querySelectorAll<HTMLElement>("button:enabled, input:enabled");
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      const active = document.activeElement;
-      if (!dialog.contains(active) || active === (e.shiftKey ? first : last)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useModalFocus(dialogRef, true, onClose);
 
   useLayoutEffect(() => {
     const boardEl = boardRef.current;

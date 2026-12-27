@@ -1,5 +1,7 @@
 "use client";
 
+import { ModalOverlay } from "./ModalOverlay";
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -65,15 +67,6 @@ export function BoardManagerModal({
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const groupedByYear = new Map<number, RankBoard[]>();
@@ -104,10 +97,9 @@ export function BoardManagerModal({
       Number(customYear.trim()) > currentYear + 10);
 
   return (
-    <div
-      data-export-ignore="true"
+    <ModalOverlay
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
+      onClose={onClose}
     >
       <div
         role="dialog"
@@ -348,6 +340,6 @@ export function BoardManagerModal({
           </div>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 }

@@ -46,9 +46,9 @@ export function CoverCropper({
       aria-label="裁剪封面"
       aria-modal="true"
       onClick={(e) => e.stopPropagation()}
-      className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+      className="flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5">
         <div>
           <h2 className="text-sm font-bold text-foreground">裁剪封面 · {ratio}</h2>
           <p className="text-[11px] text-muted">拖动画面并调节缩放，按当前卡片比例裁切</p>
@@ -63,8 +63,8 @@ export function CoverCropper({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="space-y-4 p-5">
-        <div className="relative h-[min(46dvh,360px)] overflow-hidden rounded-xl border border-border bg-canvas">
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain p-5 [@media(max-height:450px)]:gap-2 [@media(max-height:450px)]:py-2">
+        <div className="relative h-[min(46dvh,360px)] min-h-20 overflow-hidden rounded-xl border border-border bg-canvas">
           <Cropper
             image={src}
             aspect={width / height}
@@ -107,7 +107,7 @@ export function CoverCropper({
           </p>
         ) : null}
       </div>
-      <div className="flex justify-end gap-2 border-t border-border px-5 py-3.5 text-xs font-medium">
+      <div className="flex shrink-0 justify-end gap-2 border-t border-border px-5 py-3.5 text-xs font-medium">
         <button
           type="button"
           disabled={saving}
